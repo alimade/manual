@@ -90,7 +90,7 @@ mode: "wide"
 | `GETPOSENAME` | 取对面角色人物名到变量 |
 | `GETRANDOMMAPGATE` | 用于删除连接时使用 |
 | `GETRANDOMNAME` | 取对面角色人物名到变量 |
-| `GETRANDOMTEXT` | 从文件中随机获取一行字符串 |
+| `GETRANDOMTEXT` | 从文件中取一行字符串到变量：只写「文件 变量」时随机取一行；再写第 3 个参数时取指定行（行号从 `0` 开始、最大 `10000`，且不能超过文件行数）。文件路径相对 `Envir` 目录，路径含空格要用双引号 |
 | `GETUSERITEMNAME` | 取指定位置的装备名字 |
 | `GIVE` | 给予玩家物品命令 |
 | `GIVESTATEITEM` | 给予带绑定状态装备。主要方便设置不能配带的装备绑定状态 |
@@ -225,3 +225,17 @@ mode: "wide"
 | `UPGRADEITEMEX` | 装备升级功能可以指定升级物品及属性，按指定机率得到结果 |
 | `USEBONUSPOINT` | 永久增加人物属性点(支持英雄) |
 | `VAR` | 声明变量 |
+
+## 取文本示例
+
+```text
+#ACT
+GetRandomText .\QuestDiary\列表.txt S10
+SendMsg 5 随机取到:<$STR(S10)>
+GetRandomText .\QuestDiary\列表.txt S11 2
+SendMsg 5 指定行取到:<$STR(S11)>
+```
+
+- 行号从 `0` 开始，上面的 `2` 取的是第 3 行；超过 `10000` 或超过文件实际行数会失败，变量保持原值（只记服务端脚本错误日志）。
+- 清单文件建议用 GBK 保存；用 UTF-8 无 BOM 保存会显示乱码。
+- 文件路径相对 `Envir` 目录，所以 `.\QuestDiary\列表.txt` 指向 `Envir\QuestDiary\列表.txt`。
