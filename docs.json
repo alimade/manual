@@ -38,6 +38,7 @@
                 "expanded": true,
                 "pages": [
                   "m2/magics/magicdb",
+                  "m2/magics/damage",
                   "m2/magics/audio",
                   "m2/magics/icon"
                 ]
