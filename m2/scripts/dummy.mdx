@@ -1,0 +1,473 @@
+---
+title: "假人系统"
+description: "站在服主与脚本作者视角，完整说明假人配置、人设文件、脚本命令、实战范例与排障要点"
+mode: "wide"
+---
+
+## 概览
+
+假人系统用于在服务器内自动生成无需真实客户端连接的在线角色。假人进入地图后对所有真实玩家可见，可以像普通玩家一样跑动、打怪、释放职业技能、捡取物品、随机发言、参与行会和攻城，也可以被真实玩家攻击或击杀。
+
+假人本身不写入玩家账号数据库，每次上线由配置表与脚本动态装配，适合用来营造区服活跃氛围、填补新手与野外地图人气、测试攻沙和经济循环。
+
+### 假人能自动做什么
+
+- **自主行动**：按配置自动在地图内游走、跑步追击怪物、远程职业遇贴脸自动拉扯走位。
+- **三职业战斗**：
+  - **战士**：自动普攻、隔位刺杀、周围多目标自动半月弯刀、烈火剑法自动蓄力与释放。
+  - **法师**：自动开启魔法盾（优先四级盾），轮换释放雷电术、火球、冰咆哮、流星火雨等攻击技能。
+  - **道士**：残血自动治愈、无宝宝时自动召唤（按月灵 → 神兽 → 骷髅优先级）、自动补神圣战甲术和幽灵盾、自动施毒与灵魂火符。
+- **自保与维护**：按设定每秒回血回蓝、被攻击后按延时反击、持久过低自动修理非耗材装备、死亡后保留尸体一段时间再自动下线。
+- **脚本可控**：上线、换装、挂机启停、切换攻击模式、定时换图、自动练功、下线补人全部可通过脚本控制。
+
+---
+
+## 5 分钟快速上手
+
+按下面 4 步即可在土城（地图 `3`）看到第一个会打怪的假人：
+
+### 第 1 步：准备假人名单
+
+在 `Mir200\Envir\DummyNameList.txt` 中写入假人角色名（每行一个名字，`;` 开头为注释行）：
+
+```txt
+; 假人角色名单（每行一个）
+孤傲战神
+紫月法圣
+清风道尊
+铁血狂刀
+冰霜女巫
+```
+
+> 建议把同一份名单同步复制到 `DBServer\DenyChrName.txt` 中，防止真实玩家创建与假人同名的角色。
+
+### 第 2 步：准备人设文件（可选）
+
+在 `Mir200\Envir\DummyConfig\` 目录下创建与假人同名的 `.txt` 文件，例如 `Mir200\Envir\DummyConfig\清风道尊.txt`。
+
+```ini
+[Info]
+Job=2
+Gender=0
+Hair=1
+Level=45
+AttatckMode=1
+SayRate=15
+RunAttackRate=25
+AutoPickUpItem=1
+CounterattackDelay=1000
+NeedMagicItem=1
+DropBagItem=0
+DropUseItem=0
+DropUseItemRate=30
+ItemAddValueRate=10
+UseSkill=灵魂火符,施毒术,召唤神兽,治愈术,神圣战甲术,幽灵盾
+BagItems=超级金创药,超级魔法药
+
+[灵魂火符]
+Level=3
+
+[施毒术]
+Level=3
+
+[召唤神兽]
+Level=3
+
+[UseItems]
+UseItems0=天尊道袍
+UseItems1=逍遥扇
+UseItems3=天尊项链
+UseItems4=天尊头盔
+UseItems5=天尊手镯
+UseItems6=天尊手镯
+UseItems7=天尊戒指
+UseItems8=天尊戒指
+
+[Say]
+0=有人一起去打祖玛吗？
+1=这图怪挺多，先刷一会儿
+```
+
+如果未给某个假人准备人设文件，该假人仍可上线，会使用随机职业和 1 级默认属性。
+
+### 第 3 步：在登录脚本里启动假人
+
+在 `Mir200\Envir\MapQuest_def\QManage.txt` 的 `[@Login]` 段加入：
+
+```txt
+[@Login]
+#IF
+ISDUMMY
+#ACT
+CHANGEATTATCKMODE 1
+DUMMYSTART
+```
+
+> **最常见误区**：假人上线后默认处于“待命状态”，必须调用 `DUMMYSTART` 才会开始自主移动和打怪。
+
+### 第 4 步：定时拉起假人
+
+在 `Mir200\Envir\Robot_def\AutoRunRobot.txt` 添加：
+
+```txt
+#AutoRun NPC SEC 10 @定时补假人
+```
+
+在 `Mir200\Envir\Robot_def\RobotManage.txt` 添加：
+
+```txt
+[@定时补假人]
+#IF
+CHECKDUMMYCOUNT < 20
+#ACT
+DUMMYLOGON 3 330 330 5
+```
+
+重启或重载机器人脚本后，引擎会按节流间隔在盟重 `(330, 330)` 附近分批上线最多 20 个假人并自动开始活动。
+
+---
+
+## 配置文件总览
+
+### 引擎固定读取的 4 张名单表
+
+均放在 `Mir200\Envir\` 目录下，每行一条，支持 `;` 开头注释，重复行会自动去重：
+
+| 文件名 | 作用 | 示例内容 |
+| --- | --- | --- |
+| `DummyNameList.txt` | 假人人物名单，`DUMMYLOGON` 与 `GETDUMMYNAME` 人物模式的唯一取名来源 | `孤傲战神`、`清风道尊` |
+| `DummyHeroNameList.txt` | 假人英雄名单，供 `GETDUMMYNAME 变量 1 ...` 取名后配合 `SETDUMMYHERONAME` 使用 | `战神护卫`、`月影分身` |
+| `DummyNoActiveAttackMonList.txt` | 假人不主动攻击的怪物名单（若被名单内怪物先攻击仍会反击） | `带刀护卫`、`弓箭守卫`、`护卫` |
+| `DummyDisableMoveMap.txt` | 假人禁止自动移动的地图编号名单（在该地图内可原地放技能/练功/捡脚下物，不乱走） | `0`、`0100`、`0108` |
+
+> 强烈建议把城内的 `带刀护卫`、`弓箭守卫` 等写入 `DummyNoActiveAttackMonList.txt`，避免假人在主城主动攻击守卫被秒杀。
+
+### `!Setup.txt` 全局参数
+
+以下配置项写在 `Mir200\Envir\!Setup.txt` 的 `[Setup]` 段中，键名与 GEE 保持一致：
+
+| 参数名 | 默认值 | 说明 |
+| --- | --- | --- |
+| `DummyLogonTime` | `3` | 假人批量上线节流间隔（秒），下限 `1` |
+| `DummyLogonRand` | `0` | 名单抽取顺序：`0` 按名单顺序上线，`1` 随机抽取 |
+| `DummyMaxCount` | `0` | 全服假人数量硬上限；`0` 表示不限制，建议生产环境按机器性能设为 `100`~`300` |
+| `DummyHomeMap` | `3` | 假人默认回城地图号（该地图存在时生效，否则使用出生图） |
+| `DummyHomeX` | `330` | 假人默认回城 X 坐标 |
+| `DummyHomeY` | `330` | 假人默认回城 Y 坐标 |
+| `DummyAutoAddHP` | `1` | 是否开启假人每秒自动回血（`1` 开 / `0` 关） |
+| `DummyAddHPPercent` | `60` | 每次自动回血占最大血量的百分比 |
+| `DummyAutoAddMP` | `1` | 是否开启假人每秒自动回蓝（`1` 开 / `0` 关） |
+| `DummyAddMPPercent` | `60` | 每次自动回蓝占最大蓝量的百分比 |
+| `DummyAutoRepairItem` | `1` | 是否自动修理持久低于 1/3 的身上装备（`1` 开 / `0` 关；自动跳过毒符耗材） |
+| `DummyWarrorWalkTime` | `500` | 战士移动间隔（毫秒，最低 `100`） |
+| `DummyWizardWalkTime` | `500` | 法师移动间隔（毫秒，最低 `100`） |
+| `DummyTaoistWalkTime` | `500` | 道士移动间隔（毫秒，最低 `100`） |
+| `DummyWarrorAttackTime` | `1200` | 战士基础攻击间隔（毫秒，会随装备攻速递减，最低 `100`） |
+| `DummyWizardAttackTime` | `1200` | 法师基础攻击/施法间隔（毫秒） |
+| `DummyTaoistAttackTime` | `1200` | 道士基础攻击/施法间隔（毫秒） |
+| `MakeDummyGhostTime` | `60000` | 假人死亡后尸体保留时长（毫秒，下限 `60000`），超时后自动下线以便脚本补人 |
+
+---
+
+## 人设 INI 文件规范
+
+默认读取路径为 `Mir200\Envir\DummyConfig\<角色名>.txt`，也可用 `SETDUMMYCONFIGFILENAME` + `LOADDUMMYCONFIGFILE` 在脚本中随时指定其他文件并热更新。
+
+### `[Info]` 段字段说明
+
+| 字段名 | 取值范围 / 默认值 | 说明 |
+| --- | --- | --- |
+| `Job` | `0` 战 / `1` 法 / `2` 道（默认 `0`） | 假人职业 |
+| `Gender` | `0` 男 / `1` 女（默认 `0`） | 性别 |
+| `Hair` | `0..255`（默认 `0`） | 发型编号 |
+| `Level` | `>= 1`（默认 `1`） | 等级；加载后会自动按等级和职业重算血蓝与负重 |
+| `AttatckMode` | `0..6`（未写不改） | 攻击模式：`0` 全体、`1` 和平、`2` 夫妻、`3` 师徒、`4` 编组、`5` 行会、`6` 善恶 |
+| `SayRate` | `0..100`（默认 `10`） | 发言几率（每 10 秒按百分比判定一次，`0` 不发言） |
+| `RunAttackRate` | `0..100`（默认 `0`） | 法/道被敌人贴近到 2 格内时自动拉开走位的概率（百分比） |
+| `AutoPickUpItem` | `0` / `1`（默认 `0`） | 是否自动走过去捡取周围 8 格内的地面物品 |
+| `CounterattackDelay` | 毫秒（默认 `0`） | 被攻击后延时多少毫秒开始反击攻击者 |
+| `NeedMagicItem` | `1` / `2` / `3`（默认 `3`） | 道士毒符模式：`1` 免毒符消耗、`2` 必须佩戴在身上、`3` 优先身上，用完自动从背包换戴 |
+| `ItemAddValueRate` | `>= 0`（默认 `0`） | 装配装备时触发极品随机的几率分母（如 `10` 表示 `1/10` 概率，`0` 不触发） |
+| `DropBagItem` | `0` / `1` | 死亡时是否允许爆落背包物品（`0` 不爆 / `1` 按引擎规则爆落） |
+| `DropUseItem` | `0` / `1` | 死亡时是否允许爆落身上装备（`0` 不爆 / `1` 按掉装率爆落） |
+| `DropUseItemRate` | `>= 0`（默认 `0`） | 死亡爆身上装备的几率分母（`0` 沿用全局设置，如 `20` 表示 `1/20`） |
+| `UseSkill` | 逗号或空格分隔技能名 | 假人学会的技能列表，技能名必须与技能数据库完全一致 |
+| `BagItems` | 逗号或空格分隔物品名 | 假人上线时放入背包的物品列表 |
+
+### 技能等级段 `[<技能名>]`
+
+可为 `UseSkill` 中列出的每个技能单独写一段配置等级（未写默认 `3` 级）：
+
+```ini
+[雷电术]
+Level=3
+
+[魔法盾]
+Level=3
+```
+
+### 装备槽段 `[UseItems]`
+
+按槽位编号填写物品数据库中的准确名称，空值表示该槽不穿戴：
+
+| 键名 | 装备槽位 | 键名 | 装备槽位 |
+| --- | --- | --- | --- |
+| `UseItems0` | 衣服 | `UseItems8` | 左戒指 |
+| `UseItems1` | 武器 | `UseItems9` | 毒符 / 物品 |
+| `UseItems2` | 照明物 / 勋章 | `UseItems10` | 腰带 |
+| `UseItems3` | 项链 | `UseItems11` | 鞋子 |
+| `UseItems4` | 头盔 | `UseItems12` | 宝石 |
+| `UseItems5` | 右手镯 | `UseItems13` | 斗笠 |
+| `UseItems6` | 左手镯 | `UseItems14` | 战鼓 / 扩展位 |
+| `UseItems7` | 右戒指 | `UseItems15` | 盾牌 |
+
+### 发言语料段 `[Say]`
+
+从 `0` 开始连续编号，每 10 秒按 `SayRate` 概率随机说一句同屏白字（不污染聊天日志，不会误触发聊天命令）：
+
+```ini
+[Say]
+0=有没有行会收人？
+1=这爆率还不错
+2=别抢怪啊兄弟
+```
+
+---
+
+## 脚本命令、变量与回调
+
+所有命令的数字和字符串参数均支持 `<$STR(...)>` 等变量展开；数字参数写错会输出脚本错误日志并拒绝执行，不会静默按 `0` 处理。
+
+### 条件命令（用在 `#IF` / `#OR` 下）
+
+| 命令格式 | 说明 | 示例 |
+| --- | --- | --- |
+| `ISDUMMY` | 判断当前执行脚本的角色是否为假人（可搭配 `NOT ISDUMMY` 过滤真人） | `ISDUMMY` |
+| `CHECKDUMMYCOUNT 比较符 数量` | 比较全服当前在线假人总数；比较符支持 `=`、`>`、`<`、`>=`、`<=`、`<>`、`!=` | `CHECKDUMMYCOUNT < 50` |
+| `CHECKMAPDUMMYCOUNT 地图号 比较符 数量` | 比较指定地图上的在线假人数量 | `CHECKMAPDUMMYCOUNT 3 >= 10` |
+
+### 动作命令（用在 `#ACT` / `#ELSEACT` 下）
+
+| 命令格式 | 作用对象 | 说明 |
+| --- | --- | --- |
+| `DUMMYLOGON 地图号 X Y 数量` | 全局 / 机器人 | 从 `DummyNameList.txt` 取未在线且未排队的名字加入登录队列，按 `DummyLogonTime` 节流逐个上线 |
+| `SETDUMMYCONFIGFILENAME 相对路径` | 仅假人 | 指定人设 INI 文件路径（相对当前脚本目录，找不到时自动尝试相对 `Envir\` 目录） |
+| `LOADDUMMYCONFIGFILE` | 仅假人 | 读取人设文件并**覆盖重装**（自动清理旧背包、旧装备与旧技能，重算等级与套装属性并触发 `@TakeOn0..15`） |
+| `DUMMYSTART` | 仅假人 | 启动假人自主行动，并触发 `QFunction-0.txt` 的 `[@DummyStart]` |
+| `DUMMYSTOP` | 仅假人 | 停止假人行动并清空当前目标，触发 `QFunction-0.txt` 的 `[@DummyStop]` |
+| `CHANGEATTATCKMODE 模式` | 真人 & 假人 | 切换攻击模式（`0` 全体 / `1` 和平 / `2` 夫妻 / `3` 师徒 / `4` 编组 / `5` 行会 / `6` 善恶）；同时兼容拼写 `CHANGEATTACKMODE` |
+| `GETDUMMYNAME 变量 列表类型 获取方式` | 真人 & 假人 | 获取一个当前未在线的假人名写入 `S0..S99` / `A0..A99` / `T0..T99`。<br>`列表类型`：`0` 人物名单、`1` 英雄名单；`获取方式`：`0` 顺序取第一个、`1` 随机取一个 |
+| `SETDUMMYHERONAME 英雄名` | 仅假人 | 给假人设置英雄名字，配合 `RECALLHERO` 召唤假人英雄 |
+| `AUTOUSEMAGIC 技能名或ID 间隔秒` | 仅假人 | 开启假人定时自动练功（不依赖 `DUMMYSTART`，即使停止游走也会按间隔原地施法） |
+| `STOPAUTOUSEMAGIC` | 仅假人 | 停止假人自动练功 |
+
+### 内置变量与事件回调
+
+| 名称 | 类型 | 触发时机与说明 |
+| --- | --- | --- |
+| `<$DUMMYCOUNT>` | 变量 | 返回当前全服在线假人总数 |
+| `[@Login]`（`QManage.txt`） | 回调 | 假人建号入图并完成初始装配后触发；用 `ISDUMMY` 区分假人与真人 |
+| `[@DummyStart]`（`QFunction-0.txt`） | 回调 | 执行 `DUMMYSTART` 从停止切换为启动时触发 |
+| `[@DummyStop]`（`QFunction-0.txt`） | 回调 | 执行 `DUMMYSTOP` 从启动切换为停止时触发 |
+| `[@TakeOn0]` ~ `[@TakeOn15]`（`QFunction-0.txt`） | 回调 | 人设装配或 `LOADDUMMYCONFIGFILE` 重载装备后逐槽触发；执行期间 `<$CURRTEMNAME>` 为当前槽位装备名 |
+
+---
+
+## 实战范例（可直接复制改造）
+
+### 范例 1：按等级分地图刷怪 + 定时换图
+
+在 `QManage.txt` 中为假人挂上独立定时器，每隔 10 分钟自动随机换一张练级地图：
+
+```txt
+[@Login]
+#IF
+ISDUMMY
+#ACT
+; 假人上线先进入安全区稍作停留，再派往野外
+CHANGEATTATCKMODE 1
+SETONTIMER 301 600
+DELAYGOTO 3000 @假人出发练级
+
+[@假人出发练级]
+#IF
+ISDUMMY
+CHECKLEVEL 40
+#ACT
+MAPMOVE D717 120 120
+CHANGEATTATCKMODE 0
+DUMMYSTART
+BREAK
+
+#IF
+ISDUMMY
+#ACT
+MAPMOVE D024 80 80
+CHANGEATTATCKMODE 1
+DUMMYSTART
+
+[@OnTimer301]
+#IF
+ISDUMMY
+#ACT
+DUMMYSTOP
+GOTO @假人出发练级
+```
+
+### 范例 2：热切换人设（从新手装升级为高级装）
+
+先准备好两套通用人设模板（例如 `Envir\DummyConfig\新手战士.txt`、`Envir\DummyConfig\高级战士.txt`），在脚本里动态切换：
+
+```txt
+[@假人换高级装]
+#IF
+ISDUMMY
+CHECKJOB Warrior
+CHECKLEVEL 45
+#ACT
+DUMMYSTOP
+SETDUMMYCONFIGFILENAME ..\DummyConfig\高级战士.txt
+LOADDUMMYCONFIGFILE
+CHANGEATTATCKMODE 5
+DUMMYSTART
+```
+
+> 再次调用 `LOADDUMMYCONFIGFILE` 时引擎会自动清空旧包裹、旧装备槽和旧技能再重新装配，不会出现背包无限叠加的问题。
+
+### 范例 3：GM 假人管理 NPC 面板
+
+在任意 NPC 脚本里写入，方便运维随时观察人数、一键补人或全员停机：
+
+```txt
+[@main]
+当前全服在线假人数：<$DUMMYCOUNT> 人\ \
+<盟重上线 5 个假人/@上5人>\
+<蜈蚣洞上线 10 个假人/@蜈蚣洞上10人>\
+<查看盟重假人数/@查盟重>\
+<关闭/@exit>
+
+[@上5人]
+#IF
+ISADMIN
+#ACT
+DUMMYLOGON 3 330 330 5
+SENDMSG 6 已向盟重登录队列加入 5 个假人。
+GOTO @main
+
+[@蜈蚣洞上10人]
+#IF
+ISADMIN
+#ACT
+DUMMYLOGON D601 100 100 10
+SENDMSG 6 已向蜈蚣洞登录队列加入 10 个假人。
+GOTO @main
+
+[@查盟重]
+#IF
+CHECKMAPDUMMYCOUNT 3 > 0
+#ACT
+SENDMSG 6 盟重当前有假人在活动。
+#ELSEACT
+SENDMSG 6 盟重当前没有假人。
+```
+
+### 范例 4：在安全区原地练功（不乱跑）
+
+将安全区或练功房地图号加入 `Envir\DummyDisableMoveMap.txt`，再通过脚本开启自动练功：
+
+```txt
+[@假人开始练功]
+#IF
+ISDUMMY
+#ACT
+DUMMYSTOP
+AUTOUSEMAGIC 雷电术 2
+```
+
+需要结束练功并外出打怪时：
+
+```txt
+[@假人结束练功]
+#IF
+ISDUMMY
+#ACT
+STOPAUTOUSEMAGIC
+MAPMOVE D717 100 100
+DUMMYSTART
+```
+
+---
+
+## 三职业人设模板
+
+### 战士模板（刺杀 + 半月 + 烈火）
+
+```ini
+[Info]
+Job=0
+Gender=0
+Hair=1
+Level=46
+AttatckMode=0
+SayRate=10
+RunAttackRate=0
+AutoPickUpItem=1
+CounterattackDelay=800
+DropBagItem=1
+DropUseItem=1
+DropUseItemRate=25
+UseSkill=基本剑术,攻杀剑术,刺杀剑术,半月弯刀,烈火剑法
+BagItems=超级金创药,超级金创药
+
+[UseItems]
+UseItems0=天魔神甲
+UseItems1=屠龙
+UseItems3=圣战项链
+UseItems4=圣战头盔
+UseItems5=圣战手镯
+UseItems6=圣战手镯
+UseItems7=圣战戒指
+UseItems8=圣战戒指
+```
+
+### 法师模板（自动开盾 + 远程走位拉扯）
+
+```ini
+[Info]
+Job=1
+Gender=1
+Hair=2
+Level=45
+AttatckMode=1
+SayRate=12
+RunAttackRate=35
+AutoPickUpItem=1
+CounterattackDelay=1000
+DropBagItem=0
+DropUseItem=0
+UseSkill=雷电术,冰咆哮,魔法盾
+BagItems=超级魔法药,超级金创药
+
+[UseItems]
+UseItems0=霓裳羽衣
+UseItems1=嗜魂法杖
+UseItems3=法神项链
+UseItems4=法神头盔
+UseItems5=法神手镯
+UseItems6=法神手镯
+UseItems7=法神戒指
+UseItems8=法神戒指
+```
+
+---
+
+## 常见问题与排障
+
+| 现象 | 常见原因 | 排查与解决办法 |
+| --- | --- | --- |
+| 假人上线后站在原地不动 | 没有调用 `DUMMYSTART`，或当前地图被写进了 `DummyDisableMoveMap.txt` | 确认 `[@Login]` 中对 `ISDUMMY` 调用了 `DUMMYSTART`，并检查禁走图配置 |
+| 假人血量只有 15 或装备没穿上 | 仅调用了 `SETDUMMYCONFIGFILENAME` 但忘记调用 `LOADDUMMYCONFIGFILE`，或人设文件路径不存在 | 两条命令必须成对使用；检查 M2 日志确认是否因路径错误回退了无人设默认状态 |
+| 道士假人不放灵魂火符、不施毒、不招宝宝 | `NeedMagicItem` 设为 `2` 或 `3` 但身上和背包都没有护身符/药粉 | 若不希望操心补符，直接把人设里的 `NeedMagicItem` 设为 `1`（免毒符）；若设为 `3`，在 `BagItems` 中放入护身符和药粉 |
+| 假人在主城被打死 | 假人把带刀护卫、弓箭守卫当成普通怪物攻击 | 把守卫名称逐行加入 `Envir\DummyNoActiveAttackMonList.txt` |
+| 真实玩家和假人重名 | 未配置防抢注名单 | 把 `Envir\DummyNameList.txt` 内容同步复制到 `DBServer\DenyChrName.txt` |
+| 大批假人同时卡顿 | 一次性上线过快或单服假人数量过高 | 调大 `!Setup.txt` 的 `DummyLogonTime`（如 `3`~`5` 秒），并设置 `DummyMaxCount` 做人数保护；减少脚本定时器频率 |
