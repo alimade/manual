@@ -20,7 +20,8 @@
             "pages": [
               "index",
               "getting-started/architecture",
-              "getting-started/quickstart"
+              "getting-started/quickstart",
+              "skill"
             ]
           },
           {
