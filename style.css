@@ -211,6 +211,24 @@ html.dark #header {
   width: 100%;
 }
 
+/* 文档图片按原图尺寸展示：禁止放大拉伸导致模糊，仅在容器比原图窄时等比缩小 */
+.mdx-content img {
+  width: auto !important;
+  height: auto !important;
+  max-width: 100% !important;
+  display: block;
+}
+
+.mdx-content img.mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.mdx-content [data-component-part="frame"] {
+  width: fit-content;
+  max-width: 100%;
+}
+
 /* ================= 跟随左侧导航栏边缘的展开/收起把手（仅桌面端） ================= */
 
 #am2-sidebar-toggle {
