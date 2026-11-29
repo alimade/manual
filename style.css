@@ -3,6 +3,7 @@
 :root {
   --content-width: 1180px;
   --am2-outline-reserved: 102px;
+  --am2-sidebar-edge: 18rem;
 }
 
 /* 防止宽表格撑破外层布局导致整页出现横向滚动条 */
@@ -108,18 +109,22 @@ html.dark #header {
 }
 
 @media (min-width: 1024px) {
-  /* 无论标准页还是 wide 页，#content-area 均占满侧边栏右侧全部宽度 */
+  /* 无论标准页还是 wide 页，#content-area 均占满侧边栏右侧全部宽度，右边距与顶栏 16px 对齐 */
   #content-area {
     width: 100% !important;
+    padding-right: 16px !important;
   }
 
-  /* 标准页面：卡片上限 1320px */
+  /* 白色内容卡片左右贴合：左边缘紧贴侧边栏边界，右边缘与顶栏「目录」按钮右对齐（消除大屏左右灰边） */
   #content-area > div {
-    max-width: 1320px !important;
-    width: 100%;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
     padding-left: 2.5rem;
     padding-right: 2.5rem;
     box-sizing: border-box;
+    border-radius: 10px 10px 0 0;
   }
 
   #content-area > div > div {
@@ -127,16 +132,10 @@ html.dark #header {
     width: 100%;
   }
 
-  /* mode: "wide" 页面：放宽至 1560px，充分展开宽表与命令对照表 */
-  body:has(#navbar.is-wide) #content-area > div {
-    max-width: 1560px !important;
-    padding-left: 2.5rem;
-    padding-right: 2.5rem;
-  }
-
-  /* 左侧主导航栏支持平滑展开与收起 */
+  /* 左侧主导航栏支持平滑展开与收起，并优化滚条与边缘间距 */
   #sidebar {
     transition: transform 0.2s ease, opacity 0.2s ease;
+    scrollbar-width: thin;
   }
 
   #content-area {
@@ -150,15 +149,8 @@ html.dark #header {
   }
 
   html.am2-sidebar-collapsed #content-area {
-    padding-left: 0 !important;
-  }
-
-  html.am2-sidebar-collapsed #content-area > div {
-    max-width: 1480px !important;
-  }
-
-  html.am2-sidebar-collapsed body:has(#navbar.is-wide) #content-area > div {
-    max-width: 1760px !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
   }
 
   /* 为右上角与顶栏同排的悬浮目录按钮预留精确宽度，使搜索按钮紧贴其左侧 8px */
@@ -224,22 +216,22 @@ html.dark #header {
 #am2-sidebar-toggle {
   position: fixed;
   top: 50%;
-  left: calc(var(--sidebar-width, 18rem) - 11px);
+  left: calc(var(--am2-sidebar-edge, 18rem) - 9px);
   transform: translateY(-50%);
   z-index: 45;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 48px;
+  width: 20px;
+  height: 44px;
   padding: 0;
   border-radius: 999px;
   border: 1px solid rgba(15, 23, 42, 0.14);
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
   color: #6b7280;
   cursor: pointer;
-  opacity: 0.78;
+  opacity: 0.85;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
   transition: left 0.2s ease, border-radius 0.2s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }

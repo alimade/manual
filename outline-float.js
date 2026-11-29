@@ -281,7 +281,18 @@
     }
   }
 
+  function syncSidebarEdge() {
+    if (sidebarCollapsed) return;
+    var sb = document.getElementById("sidebar");
+    if (!sb) return;
+    var rect = sb.getBoundingClientRect();
+    if (rect && rect.width > 100) {
+      document.documentElement.style.setProperty("--am2-sidebar-edge", Math.round(rect.right) + "px");
+    }
+  }
+
   function syncReservedWidth() {
+    syncSidebarEdge();
     if (!root || !toggleBtn || root.getAttribute("data-empty") === "true") {
       document.documentElement.style.setProperty("--am2-outline-reserved", "0px");
       return;
