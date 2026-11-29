@@ -8,7 +8,7 @@
     "dark": "#15803D"
   },
   "seo": {
-    "indexing": "all"
+    "indexing": "navigable"
   },
   "navigation": {
     "tabs": [
