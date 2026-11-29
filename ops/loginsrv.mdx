@@ -1,0 +1,134 @@
+---
+title: "账号登录服务（LoginSrv）"
+description: "管理 LoginSrv 账号库、Logsrv.ini 核心安全开关、区服路由表、在线人数上限、账号检索维护与全局会话"
+mode: "wide"
+---
+
+`LoginSrv`（账号登录服务）负责整个服务端的账号注册、登录校验、密码找回、全局在线会话管理以及向客户端分配角色网关（`SelGate`）。所有注册账号都集中保存在 `LoginSrv\IDDB\ID.DB` 中。
+
+<Tip>
+  日常备份时，请务必将 `LoginSrv\IDDB\` 与 `DBServer\FDB\` 一起纳入定时备份计划；开区清档如需“删档不删号”，请保留 `LoginSrv\IDDB\` 目录。
+</Tip>
+
+## 核心配置（`Logsrv.ini`）
+
+配置文件位于 `LoginSrv\Logsrv.ini`，既可直接用文本编辑器修改，也可以在 `LoginSrv` 界面通过 **选项 → 基本配置** 图形化调整并保存。
+
+```ini
+[Server]
+GateAddr=127.0.0.1
+GatePort=5500
+ServerAddr=127.0.0.1
+ServerPort=5600
+MonAddr=127.0.0.1
+MonPort=3000
+ReadyServers=0
+TestServer=1
+EnableMakingID=1
+EnableGetbackPassWord=1
+DisableNumber=0
+LoginAgain=1
+LoginAgainTime=5000
+AutoClear=0
+AutoClearTime=1000
+DynamicIPMode=0
+
+[DB]
+IdDir=D:\MirServer\LoginSrv\IDDB\
+FeedIDList=D:\MirServer\LoginSrv\FeedIDList.txt
+FeedIPList=D:\MirServer\LoginSrv\FeedIPList.txt
+CountLogDir=D:\MirServer\LoginSrv\CountLog\
+BackupDir=D:\MirServer\LoginSrv\Backup\
+WebLogDir=D:\MirServer\LoginSrv\GameWFolder\
+ChrLogDir=D:\MirServer\LoginSrv\ChrLog\
+IdLogDir=D:\MirServer\LoginSrv\IdLog\
+```
+
+### 常用安全与功能开关
+
+| 键名（`[Server]` 段） | 界面名称 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `TestServer` | 测试模式 | `1`（开启） | 开启时无需计费验证，所有账号可直接登录；商业服默认也保持开启，按游戏内计费体系运作 |
+| `EnableMakingID` | 允许创建账号 | `1`（开启） | 是否允许玩家通过客户端注册新账号。停服维护、合区或限制老区注册时可设为 `0` |
+| `EnableGetbackPassWord` | 允许取回密码 | `1`（开启） | 是否允许客户端使用密保问题自助找回密码 |
+| `DisableNumber` | 禁止使用数字账号 | `0`（关闭） | 设为 `1` 后拒绝注册纯数字账号，有效遏制脚本批量扫号注册 |
+| `LoginAgain` / `LoginAgainTime` | 账号重登间隔 | `1` / `5000` | 防止同一账号短时间内频繁踢号顶登。`Logsrv.ini` 中单位为毫秒（默认 `5000` 毫秒，界面显示为秒） |
+| `AutoClear` / `AutoClearTime` | 自动清理账号 / 清理间隔 | `0` / `1000` | 开启后按设定间隔自动清理失效或过期账号记录，普通开服保持关闭即可 |
+| `DynamicIPMode` | 动态域名模式 | `0`（关闭） | 服务器使用动态公网 IP 或动态域名（DDNS）解析时开启 |
+
+<Note>
+  `GatePort`（默认 `5500`）、`ServerPort`（默认 `5600`）和 `MonPort`（默认 `3000`）均为内网服务端口，建议保持绑定 `127.0.0.1`，由 `GameCenter` 配置向导统一管理。
+</Note>
+
+## 区服路由设置（`!addrtable.txt`）
+
+玩家通过账号校验后，`LoginSrv` 会查询 `LoginSrv\!addrtable.txt`，告诉客户端下一步要连接哪个 `SelGate`（角色网关）的公网 IP 与端口。
+
+### 文件格式
+
+每行代表一条区服路由，字段之间用空格分隔：
+
+```text
+阿里美德 Title1 127.0.0.1 127.0.0.1 119.29.xxx.xxx:7100
+```
+
+若开启了 2 个角色网关做分流，可在同一行继续追加外网地址与端口：
+
+```text
+阿里美德 Title1 127.0.0.1 127.0.0.1 119.29.xxx.xxx:7100 119.29.xxx.xxx:7101
+```
+
+| 字段位置 | 含义 | 说明 |
+| --- | --- | --- |
+| 第 1 列 | 服务器名称 | 必须与登陆器列表、游戏主引擎里的区服名称完全一致 |
+| 第 2 列 | 路由标题（如 `Title1`） | 标识该组路由，供多区或双线区分 |
+| 第 3 列 | 私有/内网地址 | 通常为 `127.0.0.1` |
+| 第 4 列 | 公共/转发地址 | 单线通常为 `127.0.0.1`；多机或双线场景填对应出口地址 |
+| 第 5 列起 | `SelGate` 外网 `IP:端口` 列表 | **每条区服路由最多支持配置 10 个选角网关**（界面中对应网关 1~10），按顺序自动分配与容灾 |
+
+### 图形界面配置
+
+在 `LoginSrv` 菜单栏点击 **选项 → 路由设置**，即可可视化查看所有区服路由、单独勾选启用/停用最多 10 个 `SelGate` 地址，修改后点击保存会自动写回 `!addrtable.txt`。
+
+## 在线人数上限（`!UserLimit.txt`）
+
+`LoginSrv\!UserLimit.txt` 控制每个区服允许同时在线的最大人数，防止突发流量冲垮单台游戏主机：
+
+```text
+阿里美德 阿里美德 2000
+```
+
+- 前两列为区服名称与显示名称，第三列为允许的最大同时在线人数（默认 `2000`）。
+- 达到上限后，新登录的玩家会收到“服务器人数已满”提示，已在线玩家不受影响。
+
+<Note>
+  `LoginSrv\!serveraddr.txt` 记录允许连入 `LoginSrv` 通信端口（`5600`）的白名单 IP，单机部署默认填 `127.0.0.1` 即可；跨机器部署时需把其他服务所在机器的内网 IP 逐行加入。
+</Note>
+
+## 账号管理、全局会话与热重载
+
+`LoginSrv` 主界面菜单提供了完整的在线运维入口，绝大多数日常操作不需要停服：
+
+### 1. 账号管理
+
+通过菜单进入 **工具 → 账号管理**，支持对 `ID.DB` 中的玩家账号进行全生命周期维护：
+
+- **搜索账号**：按账号关键字快速定位目标用户。
+- **创建账号**：在关闭玩家自主注册时，由管理员手动发放内测或专属账号。
+- **编辑账号**：修改账号密码、密保信息、姓名与联系方式，解决玩家忘记密保的客诉。
+- **删除账号**：封禁或清理违规账号。
+
+### 2. 全局会话查看
+
+点击菜单 **查看 → 全局会话**，可以实时查看当前全服所有已登录的在线账号会话（包含账号名、来源 IP、所在区服与会话状态）。遇到玩家反馈“提示账号已在线但实际已掉线（卡号）”时，可以在全局会话中核对并清理异常残留会话。
+
+### 3. 配置热重载
+
+在磁盘上手动编辑了 `!addrtable.txt`、`!UserLimit.txt` 或 `Logsrv.ini` 后，无需重启 `LoginSrv`，直接通过 **控制** 菜单执行重载即可在线生效：
+
+- **重载路由表**：重新加载 `!addrtable.txt` 与 `!UserLimit.txt`，新登录的玩家立即按新路由分配。
+- **重载配置**：重新加载 `Logsrv.ini` 中的功能开关（如临时关闭注册、开启禁止纯数字账号等）。
+
+<Warning>
+  热重载仅适用于功能开关与路由表变更；如果修改了监听端口（`GatePort`、`ServerPort`）或账号库目录（`IdDir`），仍需重启 `LoginSrv` 才能生效。
+</Warning>

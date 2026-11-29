@@ -1,0 +1,319 @@
+---
+title: "事件触发大全"
+description: "QManage、QFunction、QMapEnent、MapEvent、MapQuest、CHECKQUEST 与交互回调全表及实战范例"
+mode: "wide"
+---
+
+## 概览
+
+游戏运行过程中的各类事件（登录、升级、攻守、击杀、拾取、技能施放、跨图、地图动作、NPC 交互等）会由引擎自动路由到指定脚本文件中的固定标签。了解每个触发标签所在文件、前置开关及可用上下文变量，是编写玩法脚本的核心基础。
+
+## QManage.txt（登录与全局管理触发）
+
+文件位置：`Envir\MapQuest_def\QManage.txt`
+
+| 触发标签 | 触发时机 | 注意事项与上下文说明 |
+| --- | --- | --- |
+| `[@Startup]` | 服务端启动完成后首次执行（全服仅执行一次） | 以虚拟系统主体运行，无玩家地图/背包上下文；适合声明并加载 `GLOBAL` 变量、初始化活动状态 |
+| `[@Login]` | 真人玩家每次登录，以及假人上线时触发 | 适合声明并加载个人 `HUMAN` 变量、发放登录状态、开启个人定时器；注意 `<$MACHINEID>` 此时可能尚未上报完毕，建议 `DELAYCALL` 延时 1~2 秒读取 |
+| `[@Resume]` | 玩家断线后恢复连接时触发 | 可用于恢复界面状态或提示重连 |
+| `[@OnTimer<n>]` | 由 `SETONTIMER 编号 间隔(秒) [次数]` 周期触发，由 `SETOFFTIMER 编号` 停止 | 定时触发**会保留玩家正在对话的 `P` 变量与当前 NPC 上下文**，不会打断正常 NPC 对话（但若在 `@OnTimer<n>` 内再 `GOTO` 其他标签，则子标签会接管对话上下文） |
+| `[@Member]` | 玩家输入 `@Member`（或配置的会员命令）时触发 | 同样可配合自定义会员功能菜单使用 |
+| `HCALL 角色名 @标签` | 其他脚本通过 `HCALL` 跨玩家调用时触发 | 实际落地在目标玩家的 `QManage.txt` 中执行指定标签 |
+
+## QFunction-0.txt（核心玩法触发）
+
+文件位置：`Envir\Market_Def\QFunction-0.txt`
+
+### 1. 升级与经验
+
+| 触发标签 | 触发时机 | 常用上下文变量 |
+| --- | --- | --- |
+| `[@PlayLevelUp]` | 人物升级时 | `<$LEVEL>`、`<$USERNAME>` |
+| `[@HeroLevelUp]` | 英雄升级时（主体为英雄主人） | `<$HERONAME>`，配合 `$HERO.` 前缀读取/操作英雄 |
+| `[@GetExp]` | 人物获得经验时 | `<$GetExp>`（**注意大小写**）、`<$EXP>` |
+| `[@HeroGetExp]` | 英雄获得经验时（主体为英雄主人） | `<$HeroGetExp>`（**注意大小写**） |
+
+### 2. 死亡与击杀
+
+| 触发标签 | 触发时机 | 前置条件 | 常用上下文变量 |
+| --- | --- | --- | --- |
+| `[@PlayDie]` | 人物死亡时 | 无 | `<$KILLER>`（击杀者或其主人名）、`<$MAP>`、`<$X>`、`<$Y>` |
+| `[@KillPlay]` | 人物击杀其他玩家时 | 无 | 击杀者为主体 |
+| `[@OnKillMob]` | 人物、英雄或下属击杀怪物时（主体自动归属到最终主人玩家） | 必须在 `MapInfo.txt` 给对应地图添加 `ONKILLMON` 参数 | `<$KILLER>`（击杀玩家名）、`<$MONKILLER>`（被杀怪物名）、`<$MAPTITLE>` |
+| `[@KillSlave]` | 击杀其他玩家的宝宝/下属时（主体为击杀方主人） | 无 | `<$KILLSLAVEOWNER>`（被杀下属原主人名）、`<$KILLSLAVENAME>`（被杀下属名称） |
+| `[@KillMissionMob]` | 击杀任务怪物时 | 怪物为任务怪归属 | 归属玩家为主体 |
+
+### 3. 攻守与下属攻击
+
+| 触发标签 | 触发时机 | 执行主体 | 可用上下文与命令前缀 |
+| --- | --- | --- | --- |
+| `[@Attack]` | 物理攻击命中合法目标（怪物或玩家） | 攻击方 | `<$PKPOWER>`、`<$CURRRTARGETNAME>`、`<$CURRRUSEMAGICID>`（普攻为 `0`）、`<$ATTACKMONSTER_*>`；动作支持 `M.HUMANHP`、`M.HUMANMP`、`M.SETTARGETKILLCREDIT` |
+| `[@MagicAttack]` | 魔法攻击命中合法目标（怪物或玩家） | 攻击方 | 同上，`<$CURRRUSEMAGICID>` 为本次技能编号 |
+| `[@Struck]` | 人物受到物理攻击时 | 受击方 | `<$CURRRTARGETNAME>`（攻击者名） |
+| `[@MagicStruck]` | 人物受到魔法攻击时 | 受击方 | `<$CURRRTARGETNAME>`（攻击者名） |
+| `[@SLAVEATTACK]` | 下属/宝宝物理攻击命中目标时 | 最终主人玩家 | `<$BABYNAME>`（出手下属名）、`<$BATTACKMONSTER_NAME>`（命中目标名）、`<$ATTACKMONSTER_*>`；动作支持 `M.HUMANHP` / `M.HUMANMP` / `M.SETTARGETKILLCREDIT`。仅在脚本里实际定义了该标签时才会接管对话上下文 |
+| `[@SLAVEMAGICATTACK]` | 下属/宝宝魔法攻击命中目标时 | 最终主人玩家 | 同 `@SLAVEATTACK` |
+| 地图 `HITMON(@标签)` | 玩家攻击非人物怪物时，触发 `MapInfo.txt` 中 `HITMON(@自定义标签)` 指定的标签 | 攻击方 | 命中怪物名会自动写入 `S0`；同样支持 `<$ATTACKMONSTER_*>` 与 `M.` 三条动作命令 |
+
+### 4. 技能施放触发
+
+<Warning>
+必须在 M2 控制台功能设置中勾选 **「开启魔法触发功能」**，以下三类技能标签才会触发。
+</Warning>
+
+| 触发标签 | 触发条件 | 执行主体 | 说明 |
+| --- | --- | --- | --- |
+| `[@MagSelfFunc<技能ID>]` | 施放技能的目标为空地、自己或英雄 | 施法者 | 例如火墙对空地释放触发 `@MagSelfFunc22` |
+| `[@MagMonFunc<技能ID>]` | 施放技能命中怪物 | 施法者 | 动作支持 `M.HUMANHP` / `M.HUMANMP` / `M.SETTARGETKILLCREDIT` |
+| `[@MagTagFunc<技能ID>]` | 施放技能命中其他玩家 | **被命中的目标玩家** | 注意主体不是施法者而是受术玩家 |
+
+- **群体技能逐目标触发**：对于火球群攻、冰咆哮、地狱雷光、爆裂火焰等范围群体技能，引擎会对**每一个实际命中的目标分别触发一次**对应标签（命中怪物走 `@MagMonFunc<ID>`，命中其他玩家走 `@MagTagFunc<ID>`）。
+
+### 5. 物品拾取与丢弃
+
+<Warning>
+必须在 M2 控制台功能设置中勾选 **「开启捡物触发脚本功能」**，拾取与丢弃触发才会生效（该开关同时控制捡物与扔物）。
+</Warning>
+
+玩家成功拾取一件物品进背包时，按以下顺序依次尝试触发：
+
+1. `[@PickUpItem]`（通用拾取入口）
+2. `[@PickUpItem<物品数据库Idx>]`（按数据库编号精准触发，首个物品编号为 `0`；同时兼容复数写法 `[@PickUpItems<Idx>]`）
+3. `[@PickUpItemEx]`（通用扩展入口）
+
+拾取与丢弃上下文说明：
+
+| 项目 | 说明 |
+| --- | --- |
+| `[@DropItem]` | 玩家将物品丢弃到地面时触发，物品原始名写入 `E2` |
+| `<$CURRTEMNAME>` / `<$PICKDROPITEMNAME>` | 拾取触发期间返回刚拾取物品的显示名称（含自定义名） |
+| `<$STR(E2)>` | 拾取/丢弃物品的数据库原始名称 |
+| 位置 `-1` 修改刚拾取物品 | 在拾取触发及继续跳转的脚本中，可使用 `SETNEWITEMVALUE -1 ...` 修改元素、`CHANGEITEMUPGRADECOUNT -1 ...` 修改升级次数；若脚本先用 `TAKE` 拿走物品则 `-1` 失效 |
+
+### 6. 穿脱装备与套装
+
+| 触发标签 | 触发时机 | 常用上下文变量 |
+| --- | --- | --- |
+| `[@TakeOn0]` ~ `[@TakeOn15]` | 穿戴指定槽位装备时（`0` 衣服 ~ `15` 盾牌，见 [变量大全](/m2/scripts/variables#身上穿戴装备名称16-个槽位)） | `<$CURITEMPOS>`（当前槽位编号） |
+| `[@TakeOnEx]` | 穿戴任意装备后通用触发 | `<$CURITEMPOS>` |
+| `[@TakeOnEx<套装ID>]` | 穿戴装备使指定套装生效时触发 | 套装编号来自套装配置 |
+| `[@TakeOff0]` ~ `[@TakeOff15]` | 脱下指定槽位装备时 | `<$CURITEMPOS>` |
+| `[@TakeOffEx]` | 脱下任意装备后通用触发 | `<$CURITEMPOS>` |
+| `[@TakeOffEx<套装ID>]` | 脱下装备导致指定套装失效时触发 | 套装编号来自套装配置 |
+
+### 7. 使用物品与挖肉
+
+| 触发标签 | 触发时机 | 说明 |
+| --- | --- | --- |
+| `[@StdModeFunc<AniCount>]` | 玩家双击使用脚本触发类物品（如 `StdMode=31`）时 | 编号对应物品数据库的 `AniCount` 字段 |
+| `[@ButchCloneItem]` | 对怪物尸体挖肉时通用触发 | — |
+| `[@ButchCloneItem<怪物名>]` | 对指定名称的怪物尸体挖肉时触发 | 如 `[@ButchCloneItem鹿]` |
+
+### 8. 离线与重连
+
+| 触发标签 / 命令 | 触发时机 | 说明 |
+| --- | --- | --- |
+| `[@PlayOffLine]` | 玩家掉线或进入离线状态时触发 | 适合清理临时状态或离线挂机处理 |
+| `[@PlayReconnection]` | 玩家断线重连回到游戏时触发 | 可恢复显示或状态 |
+| `SETOFFLINEFUNC @自定义标签` | 在下线退出流程中执行玩家已注册的专属标签 | 先通过动作命令 `SETOFFLINEFUNC @标签` 绑定，角色离场时触发 `QFunction-0.txt` 中对应标签 |
+
+### 9. 自定义命令、社交、英雄、假人、酿酒、商城与弹窗回调
+
+| 分类 | 触发标签 | 说明 |
+| --- | --- | --- |
+| 自定义命令 | `[@UserCmd<命令编号>]` | 配合 `Envir\UserCmd.txt` 注册的玩家聊天命令 |
+| 行会与社交 | `[@CreateGuild]`、`[@JoinGuild]`、`[@exitGuild]`、`[@MasterOK]`、`[@Challenge]` | 创建行会、加入行会、退出行会、拜师成功、发起挑战 |
+| 组队与组队传送 | `[@GroupCreate]`、`[@GroupAddMember]`、`[@GroupDelMember]`、`[@GroupClose]`、`[@GROUPMOVE<后缀>]`、`[@GroupMapMove<后缀>]` | 队伍创建/加人/踢人/解散，以及组队传送脚本回调 |
+| 英雄与假人 | `[@HeroLogon]`、`[@GetHeroOk]`、`[@GetHeroBak]`、`[@DummyStart]`、`[@DummyStop]` | 英雄上线、领取英雄成功/返回、假人开始/停止活动 |
+| 酿酒 | `[@BeginMakeWine]`、`[@MakeWineFail]`、`[@MakeWineFail1]` | 开始酿酒与酿酒失败 |
+| 商城与按钮 | `[@ShopLingfu]`、`[@ShopPAY]`、`[@OpenBooks]`、`[@UsePlugin]` | 商铺灵符购买（参数写入 `W2`）、商城充值入口、客户端快捷入口 |
+| 弹窗与倒计时 | `MESSAGEBOX` 确定/取消标签、`SENDMSGWINDOWS` / 居中倒计时结束标签 | 标签名由脚本发起命令时自定义，触发时统一执行 `QFunction-0.txt` 中的目标标签 |
+
+## QMapEnent-0.txt（地图杀怪后缀触发）
+
+文件位置：`Envir\Market_Def\QMapEnent-0.txt`（注意拼写为 `QMapEnent`）。
+
+在 `Envir\MapInfo.txt` 中为地图添加 `KILLFUNC(自定义后缀)` 参数后，玩家（含英雄和下属）在该地图击杀怪物时，会自动触发 `QMapEnent-0.txt` 中的 `[@KillPlayMon<自定义后缀>]`：
+
+```txt
+; MapInfo.txt 示例
+[D5071 祖玛大厅] KILLFUNC(Zuma)
+```
+
+```txt
+; Envir\Market_Def\QMapEnent-0.txt
+[@KillPlayMonZuma]
+#IF
+#ACT
+SENDMSG 7 你在祖玛大厅成功击杀了一只怪物！
+```
+
+## MapInfo.txt 跨图触发 `CHECKQUEST`
+
+在 `Envir\MapInfo.txt` 中给地图加上 `CHECKQUEST(脚本名)` 后，玩家每次**从其他地图切换进入该地图**时，引擎会自动执行 `Envir\MapQuest_def\<脚本名>.txt` 的 `[@main]`：
+
+```txt
+; MapInfo.txt 示例
+[D717 试炼大厅] CHECKQUEST(EnterTrial)
+```
+
+关键行为与规则：
+
+- **全路径跨图覆盖**：无论是走传送门、使用传送卷/飞鞋还是脚本 `MAPMOVE`，只要确认切换到了新地图，都会触发。
+- **仅对真人玩家触发**：英雄随主人跨图不会重复触发。
+- **自动保护原上下文**：执行 `CHECKQUEST` 前后会自动保存并还原调用方的对话上下文与 `P` 变量，不会污染发起传送的 NPC 脚本。
+- **严禁在 `CHECKQUEST` 脚本内套娃跳图**：请不要在 `CHECKQUEST` 触发的脚本里再次调用 `MAPMOVE` / `MAP` 把玩家踢到另一张图，避免循环跨图或状态错乱；如需做进入门槛限制，请在传送 NPC 脚本中提前拦截，或在 `CHECKQUEST` 中用 `DELAYCALL` 延迟处理。
+
+## MapEvent.txt（地图事件触发）
+
+文件位置：`Envir\MapEvent.txt`。命中规则后，统一跳转执行 `Envir\Market_Def\QFunction-0.txt` 中配置的 `@标签`。
+
+支持两种行格式（以空格分隔，行首 `;` 为注释）：
+
+- **8 字段完整格式**（推荐）：
+  ```txt
+  地图编号 坐标X 坐标Y 范围 标志位:标志值 事件类型:物品名:编组 几率 启用:@标签
+  ```
+- **7 字段兼容格式**（省略「范围」，默认范围为 `0`）：
+  ```txt
+  地图编号 坐标X 坐标Y 标志位:标志值 事件类型:物品名:编组 几率 启用:@标签
+  ```
+
+字段说明：
+
+| 字段 | 说明 |
+| --- | --- |
+| `坐标X`、`坐标Y`、`范围` | 写 `-1 -1` 表示整张地图任意位置生效；写正坐标时在 `[X-范围 .. X+范围, Y-范围 .. Y+范围]` 矩形区域内生效 |
+| `标志位:标志值` | 个人标志位校验，例如 `10:1` 表示标志 `[10]` 为 `1` 才触发；写 `-1:0` 表示忽略标志位 |
+| `事件类型` | `1` 扔物品、`2` 捡物品、`3` 挖矿、`4` 走路、`5` 跑步（`6` 骑马奔跑） |
+| `物品名` | 事件 `1`~`3` 时校验物品名，写 `*` 匹配任意物品；事件 `4`~`6` 写 `*` 即可 |
+| `编组` | `1` 表示必须处于组队状态才触发，`0` 表示不限制 |
+| `几率` | 随机分母，`1` 表示 100% 触发，`10` 表示 1/10 概率触发 |
+| `启用:@标签` | `1:@标签` 表示启用并触发 `QFunction-0.txt` 中的 `@标签`；`0:@标签` 为关闭 |
+
+```txt
+; 在地图 3 的 (330, 330) 周围 3 格内走路时，100% 触发 QFunction 的 @踩中机关
+3 330 330 3 -1:0 4:*:0 1 1:@踩中机关
+; 在矿洞 D401 全图挖矿得到黑铁矿石时，有 1/5 几率触发 @挖矿奇遇
+D401 -1 -1 0 -1:0 3:黑铁矿石:0 5 1:@挖矿奇遇
+```
+
+## MapQuest.txt 与 MTask.txt
+
+### MapQuest.txt（地图杀怪任务触发）
+
+文件位置：`Envir\MapQuest.txt`，对应任务脚本放在 `Envir\MapQuest_def\<脚本名>.txt`（触发其 `[@main]`）。
+
+```txt
+; 格式：地图编号 [标志位] 标志值 怪物名 物品名 脚本名 [GROUP]
+0 [101] 0 稻草人 * Q_NewbieKill
+0 [102] 0 "半兽勇士" * Q_BossKill GROUP
+```
+
+- 怪物名或物品名含空格时使用英文双引号包裹；物品名写 `*` 表示不限制。
+- 末尾加 `GROUP` 时，同地图 12 格范围内未死亡的队友也会同时触发该任务脚本。
+
+### MTask_def\MTask.txt（成长任务脚本）
+
+文件位置：`Envir\MTask_def\MTask.txt`，用于响应客户端成长任务面板的 4 个固定页签及界面按钮：
+
+- `[@MTask1]`、`[@MTask2]`、`[@MTask3]`、`[@MTask4]`：点击成长任务面板 1~4 号标签页时触发。
+- 在面板展示的 `<文字/@自定义标签>` 也会回到 `MTask.txt` 中执行。
+
+## 内置交互回调标签速查
+
+在商人 NPC、行会管理员、城堡管理员或专属玩法 NPC 脚本中，执行内置功能后会自动回调以下标签：
+
+| 业务模块 | 回调标签一览 |
+| --- | --- |
+| 修理与武器升级 | `~@repair`、`~@s_repair`、`~@getbackupgnow_ok`、`~@getbackupgnow_fail`、`~@getbackupgnow_bagfull`、`~@getbackupgnow_ing` |
+| 批购与元宝转账 | `@BatchBuy<后缀>`、`@BatchBuyFail`、`@StartDealGold`、`@DealGoldPost`、`@dealgoldFail`、`@dealgoldPlayError`、`@dealgoldInputFail` |
+| 英雄创建与删除 | `@HaveHero`、`@SetHeroName`、`@CreateingHero`、`@NotHaveHero`、`@LogOutHeroFirst`、`@DeleteHeroOK` |
+| 结婚与离婚 | `@StartMarry`、`@WateMarry`、`@RevMarry`、`@EndMarry`、`@EndMarryFail`、`@MarryError`、`@MarryCheckDir`、`@MarryDirErr`、`@MarrySexErr`、`@HumanTypeErr`、`@StartUnMarry`、`@WateUnMarry`、`@UnMarryEnd`、`@ExeMarryFail`、`@UnMarryCheckDir`、`@UnMarryTypeErr` |
+| 拜师与出师 | `@StartGetMaster`、`@StartMaster`、`@WateMaster`、`@RevMaster`、`@EndMaster`、`@EndMasterFail`、`@MasterError`、`@MasterCheckDir`、`@MasterDirErr`、`@StartUnMaster`、`@WateUnMaster`、`@RevUnMaster`、`@UnMasterEnd`、`@ExeMasterFail`、`@UnMasterCheckDir`、`@UnMasterTypeErr`、`@UnIsMaster`、`@UnMasterError` |
+| 斗酒、酿酒与泉水 | `~PlayDrink_Ok`、`~PlayDrink_Game`、`~PlayDrink_NpcToNpc`、`~PlayDrink_NpcToSelf`、`~PlayDrink_SelfToSelf`、`~PlayDrink_SelfToNpc`、`~PlayDrink_Self_Drunk`、`~PlayDrink_Npc_Drunk`、`~PlayDrink_Npc_Loss`、`~PlayDrink_Self_Loss`、`~PlayDrink_Dogfall`、`~PlayDrink_NpcWil`、`~PlayDrink_PlayWil`、`~PlayDrink_NotHero`、`~PlayDrink_HeroBegin`、`~PlayDrink_HeroOk`、`@NoMakeWine`、`@EndMakeWine`、`@NoMakeWineTimeOver`、`@NoIsInMakeWine`、`@DecMakeWineTimeOK`、`@OpenGuildFountain`、`@CloseGuildFountain`、`@GIVEFOUNTAIN_OK`、`@NOGIVEFOUNTAIN`、`@NOGIVEFOUNTAIN1`、`@GIVECASTLEFOUNTAIN_OK`、`@NOGIVECASTLEFOUNTAIN`、`@GIVECASTLEFOUNTAIN1` |
+| 行会攻城申请 | `~@request_ok` |
+
+## 典型实战脚本范例
+
+以下范例均可直接复制到 `Envir\Market_Def\QFunction-0.txt` 中按需调整后使用。
+
+### 范例 1：拾取装备自动洗元素与改升级次数
+
+需先在 M2 控制台开启「开启捡物触发脚本功能」。
+
+```txt
+[@PickUpItemEx]
+#IF
+EQUAL <$STR(E2)> 屠龙
+#ACT
+; 位置写 -1 表示刚拾取的这件装备：给元素 0（暴击几率）加 5%，并提升 3 次升级次数
+SETNEWITEMVALUE -1 0 + 5
+CHANGEITEMUPGRADECOUNT -1 + 3
+SENDMSG 7 你拾取了【<$CURRTEMNAME>】，自动觉醒暴击 +5% 与升级次数 +3！
+```
+
+### 范例 2：攻击触发吸血与额外真实扣血
+
+利用 `<$PKPOWER>` 与 `M.HUMANHP` 在物理攻击命中时概率触发吸血和附加伤害。
+
+```txt
+[@Attack]
+#IF
+RANDOM 5
+LARGE <$PKPOWER> 100
+#ACT
+; 计算本次掉血的 20% 作为吸血量
+MOV N$吸血量 <$PKPOWER>
+DIV N$吸血量 5
+HUMANHP + <$STR(N$吸血量)>
+; 对命中目标追加 150 点额外扣血
+M.HUMANHP - 150
+SENDMSG 7 触发嗜血打击！对【<$CURRRTARGETNAME>】追加 150 点伤害并恢复 <$STR(N$吸血量)> 点生命！
+```
+
+### 范例 3：宝宝攻击触发额外斩杀与播报
+
+在道士或法师下属攻击命中目标时，检测下属名字并追加目标扣血。
+
+```txt
+[@SLAVEATTACK]
+#IF
+EQUAL <$BABYNAME> 神兽
+RANDOM 4
+#ACT
+M.HUMANHP - 300
+SENDMSG 7 你的【<$BABYNAME>】触发烈焰撕咬，对【<$BATTACKMONSTER_NAME>】造成额外 300 点伤害！
+```
+
+### 范例 4：击杀他人宝宝全服通报与元宝奖励
+
+```txt
+[@KillSlave]
+#IF
+#ACT
+GAMEGOLD + 50
+SENDMSG 0 玩家【<$USERNAME>】击杀了【<$KILLSLAVEOWNER>】的强力下属【<$KILLSLAVENAME>】，获得 50 元宝赏金！
+```
+
+### 范例 5：指定地图击杀怪物首杀通报与计数
+
+先在 `Envir\MapInfo.txt` 给目标地图加上 `ONKILLMON` 参数，例如：
+
+```txt
+[D717 魔龙血域] ONKILLMON
+```
+
+再在 `Envir\Market_Def\QFunction-0.txt` 中编写：
+
+```txt
+[@OnKillMob]
+#IF
+EQUAL <$MONKILLER> 魔龙教主
+EQUAL G100 0
+#ACT
+MOV G100 1
+GAMEGOLD + 5000
+SENDMSG 0 恭喜玩家【<$KILLER>】在【<$MAPTITLE>】拿下【<$MONKILLER>】全服首杀，奖励 5000 元宝！
+```

@@ -1,0 +1,384 @@
+---
+title: "GM 与玩家命令大全"
+description: "引擎内置全部 200 条玩家与 GM 命令参考，含权限分级、Command.ini 改名、AdminList.txt 与自定义 @命令配置"
+mode: "wide"
+---
+
+游戏内所有以 `@` 开头的指令统一由 M2 引擎解析。引擎内置 **200 条命令**（含 199 条可配置命令字与权限等级的命令，以及 1 条内置人形怪调试命令 `@SmartMob`），并支持通过配置文件自由改名、调整权限或新增自定义玩家 `@命令`。
+
+## 命令管理与权限体系
+
+### 1. 权限等级说明（`0 ~ 10`）
+
+每个角色默认权限为 `0`（普通玩家），GM 权限分为 `1 ~ 10` 级（数字越大权限越高，`10` 为最高超级管理员）。每条内置命令都带有「最低权限 / 最高权限」两档概念：
+
+- **低于最低权限**：无法执行该命令。
+- **处于最低与最高权限之间**：允许执行，但受规则列表约束（例如 `@make` 会受允许/禁止制造列表限制，`@Move` / `@PositionMove` 会受禁止传送地图列表限制）。
+- **达到最高权限（通常为 `10`）**：完全不受限制列表约束。
+
+### 2. 配置 GM 名单（`Envir\AdminList.txt`）
+
+有两种方式添加管理员：
+
+1. **可视化界面（推荐）**：打开 M2 控制台 `查看 → 列表信息 → 游戏管理 → 管理员列表`，填写角色名称、权限等级（`1 ~ 10`）与登录 IP 后点「增加」并「保存」。
+2. **手动编辑文本**：修改 `Mir200\Envir\AdminList.txt`，每行一条，支持空格、Tab 或逗号分隔，`;` 开头为注释：
+
+```txt
+; 权限等级(* 等同于 10)   角色名称   登录IP(留空或 0.0.0.0 表示不限)
+10 管理员小王 127.0.0.1
+* 超级GM
+6 巡查员A
+```
+
+修改保存后，在 M2 点击 `控制 → 重新加载 → 数据列表`，或在游戏内由 GM 执行 `@ReloadAdmin` 即可立即生效。
+
+### 3. 修改命令字与权限（`Mir200\Command.ini`）
+
+如果不想把默认的英文命令暴露给玩家，或者希望把部分 GM 命令改成顺手的中文，可以通过以下任一方式修改：
+
+- **界面修改**：打开 M2 控制台 `选项 → 游戏命令`，在「普通用户命令 / 游戏管理员命令 / 系统调试命令」页签中选中目标命令，修改名称与所需权限后点击「确定」和「保存」。
+- **直接编辑 `Mir200\Command.ini`**：文件中 `[Command]` 段负责映射命令触发词（不含 `@`），`[Permission]` 段负责配置最低/最高权限等级：
+
+```ini
+[Command]
+Make=制造
+Move=移动
+PositionMove=飞
+AdjuestTLevel=调整等级
+GameGold=调整元宝
+
+[Permission]
+MakeMin=8
+MakeMax=10
+MoveMin=3
+MoveMax=6
+GameGold=10
+```
+
+<Warning>
+  `@AttackMode`（切换攻击模式）、`@Rest`（宝宝攻击状态）、`@RestHero`（英雄攻击状态）由客户端快捷键直接发送，**请勿修改这三条命令的命令字**，否则客户端快捷键会失效。
+</Warning>
+
+### 4. 添加自定义玩家 `@命令`（`UserCmd.txt` + `QFunction-0.txt`）
+
+除了内置命令，还可以为玩家新增任意自定义 `@` 指令（例如 `@回收`、`@随身仓库`、`@会员`）：
+
+1. 打开 `Mir200\Envir\UserCmd.txt`（或在 M2 `查看 → 列表信息 → 其他设置 → 用户命令自定义` 中配置），按「命令名称 对应编号」格式写入：
+
+```txt
+; 命令名称  对应编号
+回收 1
+随身仓库 2
+```
+
+2. 在 `Mir200\Envir\Market_Def\QFunction-0.txt` 中编写对应的 `[@UserCmd编号]` 触发标签：
+
+```txt
+[@UserCmd1]
+#ACT
+SENDMSG 6 你触发了自定义 @回收 命令！
+; 在此调用回收脚本或打开对话框
+
+[@UserCmd2]
+#ACT
+OPENSTORAGE
+```
+
+3. 在 M2 重载 `QFunction`（如果刚新增了 `UserCmd.txt` 条目，需在列表信息面板保存或重启生效），玩家在聊天框输入 `@回收` 即可触发 `[@UserCmd1]`。
+
+---
+
+## 一、普通玩家常用命令
+
+以下 40 条命令默认权限均为 `0`（全体玩家可用；其中 `@LockLogin` 固定为 `0/0`），涵盖聊天社交、行会外交、装备传送、仓库安全锁、坐骑、英雄、会员触发等日常功能。
+
+### 聊天、社交与基础控制
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@Date` | `@Date` | 查看当前服务器日期与时间 |
+| `@传` | `@传 喊话内容` | 千里传音（全服喊话，需满足服务端传音消耗条件） |
+| `@PrvMsg` | `@PrvMsg 角色名` | 屏蔽/取消屏蔽指定玩家的私聊消息 |
+| `@AllowMsg` | `@AllowMsg` | 开关是否允许其他人向自己发送私聊 |
+| `@LetShout` | `@LetShout` | 开关是否接收组队/群聊喊话消息 |
+| `@LetTrade` | `@LetTrade` | 开关是否允许他人向自己发起交易 |
+| `@AttackMode` | `@AttackMode` | 切换攻击模式（客户端快捷键占用，请勿改名） |
+| `@Rest` | `@Rest` | 切换宝宝攻击/休息状态（客户端快捷键占用，请勿改名） |
+| `@RestHero` | `@RestHero` | 切换英雄攻击/跟随/休息状态（客户端快捷键占用，请勿改名） |
+| `@OnHorse` | `@OnHorse` | 佩戴马牌后上马 |
+| `@OffHorse` | `@OffHorse` | 下马 |
+| `@Diary` | `@Diary` | 查看任务日记（预留命令） |
+
+### 行会与联盟
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@LetGuild` | `@LetGuild` | 开关是否允许他人邀请自己加入行会 |
+| `@EndGuild` | `@EndGuild` | 退出当前所在行会 |
+| `@BanGuildChat` | `@BanGuildChat` | 开关是否接收行会频道聊天消息 |
+| `@AuthAlly` | `@AuthAlly` | 行会掌门开关是否允许与其他行会结盟 |
+| `@联盟` | `@联盟` | 行会掌门发起行会联盟 |
+| `@取消联盟` | `@取消联盟 行会名` | 行会掌门解除与指定行会的联盟关系 |
+
+### 传送、探测、夫妻与师徒
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@Move` | `@Move X Y` | 传送到当前地图指定坐标（需佩戴传送戒指类装备；与 GM 跨图 `@Move` 同名，按权限区分） |
+| `@Searching` | `@Searching 角色名` | 探测指定玩家所在地图与坐标（需佩戴探测类装备） |
+| `@AllowGroupRecall` | `@AllowGroupRecall` | 开关是否允许记忆套装将自己传送走 |
+| `@GroupRecall` | `@GroupRecall` | 将同组队友传送至身边（需佩戴全套记忆装备） |
+| `@AllowGuildRecall` | `@AllowGuildRecall` | 开关是否允许行会合一传送 |
+| `@GuildRecall` | `@GuildRecall` | 将行会成员传送至身边（需佩戴行会传送装备） |
+| `@Dear` | `@Dear` | 查询配偶当前所在位置 |
+| `@AllowDearRecall` | `@AllowDearRecall` | 开关是否允许配偶传送 |
+| `@DearRecall` | `@DearRecall` | 将配偶传送到自己身边 |
+| `@Master` | `@Master` | 查询师父或徒弟当前所在位置 |
+| `@AllowMasterRecall` | `@AllowMasterRecall` | 开关是否允许师徒传送 |
+| `@MasterRecall` | `@MasterRecall` | 师父将徒弟召唤到身边 |
+
+### 仓库密码锁、登录锁与会员命令
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@SetPassword` | `@SetPassword` | 设置仓库保护密码（需先在功能设置启用密码保护系统） |
+| `@ChgPassword` | `@ChgPassword` | 修改仓库保护密码 |
+| `@Lock` | `@Lock` | 手动锁定仓库 |
+| `@UnLockStorage` | `@UnLockStorage` | 解锁仓库密码锁 |
+| `@UnLock` | `@UnLock` | 解锁登录密码锁 |
+| `@PasswordLock` | `@PasswordLock` | 仓库/安全锁状态切换 |
+| `@UnPassword` | `@UnPassword` | 清除本人密码（需先解锁再清除） |
+| `@LockLogin` | `@LockLogin` | 开启或关闭角色登录保护锁 |
+| `@MemberFunc` | `@MemberFunc` | 玩家会员功能入口 1（触发 `QManage.txt` 中对应标签） |
+| `@MemberFuncEx` | `@MemberFuncEx` | 玩家会员功能入口 2（触发 `QManage.txt` 中对应扩展标签） |
+
+---
+
+## 二、巡查与信息查询命令
+
+以下 26 条命令主要用于 GM 巡查服务器、传送跟进玩家、查看在线人数、地图信息与角色状态。部分查询与移动命令默认最低权限为 `3` 或 `5`，便于分配给普通巡查 GM。
+
+| 默认命令 | 默认权限（低/高） | 格式示例 | 功能说明 |
+| --- | --- | --- | --- |
+| `@Who` | `3/10` | `@Who` | 查看当前服务器在线总人数 |
+| `@Total` | `5/10` | `@Total` | 查看所有服务器节点在线总人数 |
+| `@Info` | `3/10` | `@Info 角色名` | 查看指定角色的详细基础信息与坐标 |
+| `@HumanLocal` | `3/10` | `@HumanLocal 角色名` | 查询指定角色当前登录 IP 所在地区 |
+| `@MobLevel` | `3/10` | `@MobLevel` | 查看身边周围角色/怪物的等级与血量信息 |
+| `@MobCount` | `3/10` | `@MobCount 地图号` | 查询指定地图当前存活怪物数量 |
+| `@HumanCount` | `3/10` | `@HumanCount` | 查看当前地图/身边在线玩家数量 |
+| `@Map` | `3/10` | `@Map` | 显示自己当前所在地图号与坐标 |
+| `@Move` | `3/6` | `@Move 地图号` | 传送到指定地图随机位置（权限低于 `6` 受禁止传送地图限制） |
+| `@PositionMove` | `3/6` | `@PositionMove 地图号 X Y` | 传送到指定地图的精确坐标（权限低于 `6` 受禁止传送地图限制） |
+| `@GameMaster` | `10/10` | `@GameMaster` | 开启/关闭管理员模式（不会受到角色与怪物攻击） |
+| `@Observer` | `10/10` | `@Observer` | 开启/关闭隐身巡查模式（普通玩家看不到自己） |
+| `@Superman` | `10/10` | `@Superman` | 开启/关闭无敌模式（角色不会死亡） |
+| `@Recall` | `10/10` | `@Recall 角色名` | 将指定在线玩家召唤到自己身边 |
+| `@ReGoto` | `10/10` | `@ReGoto 角色名` | 瞬间传送跟踪到指定在线玩家身边 |
+| `@Ting` | `10/10` | `@Ting 角色名` | 将指定玩家在当前地图内随机传送 |
+| `@SuperTing` | `10/10` | `@SuperTing 角色名 范围` | 将指定玩家周围一定范围内的所有玩家随机传开 |
+| `@MapMove` | `10/10` | `@MapMove 源地图号 目标地图号` | 将整个源地图中的所有玩家批量传送到目标地图 |
+| `@SignMove` | `10/10` | `@SignMove 角色名` | 将玩家送回上次死亡地点（单次有效，不可重复使用） |
+| `@ViewWhisper` | `10/10` | `@ViewWhisper 角色名` | 监听查看指定玩家的私聊内容 |
+| `@MapInfo` | `10/10` | `@MapInfo [地图号]` | 显示地图名称、安全区与运行信息 |
+| `@ShowMapMode` | `10/10` | `@ShowMapMode 地图号` | 查看指定地图当前生效的地图属性标志 |
+| `@SetMapMode` | `10/10` | `@SetMapMode 地图号 模式 [参数1] [参数2]` | 动态开启或关闭指定地图的属性标志 |
+| `@ShowUseItemInfo` | `10/10` | `@ShowUseItemInfo 角色名` | 查看目标玩家全身穿戴装备的 IDX、序号与持久 |
+| `@ServerStatus` | `10/10` | `@ServerStatus` | 查看服务器运行状态与负载信息 |
+| `@TestServerConfig` | `10/10` | `@TestServerConfig` | 向当前客户端下发一次服务端配置以供检查 |
+
+---
+
+## 三、热重载与运维封禁命令
+
+以下 37 条命令用于在游戏内直接完成配置热重载、踢人、禁言、静默屏蔽发言，以及按 IP / 账号 / 角色名封禁登录。默认权限均为 `10/10`。
+
+### 游戏内热重载命令
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@ReloadAdmin` | `@ReloadAdmin` | 重新加载管理员名单（`Envir\AdminList.txt`） |
+| `@ReloadNpc` | `@ReloadNpc [all]` | 重新加载当前地图或全部 NPC 脚本 |
+| `@ReloadManage` | `@ReloadManage` | 重新加载登录脚本（`QManage.txt`） |
+| `@ReloadRobotManage` | `@ReloadRobotManage` | 重新加载机器人定时配置 |
+| `@ReloadRobot` | `@ReloadRobot` | 重新加载机器人执行脚本 |
+| `@ReloadMonItems` | `@ReloadMonItems` | 重新加载全部怪物爆率文件 |
+| `@ReloadItemDB` | `@ReloadItemDB` | 重新加载物品数据库 |
+| `@ReloadMagicDB` | `@ReloadMagicDB` | 重新加载技能数据库 |
+| `@ReloadMonsterDB` | `@ReloadMonsterDB` | 重新加载怪物数据库 |
+| `@ReLoadMinMap` | `@ReLoadMinMap` | 重新加载小地图配置 |
+| `@ReloadGuild` | `@ReloadGuild 行会名` | 重新加载指定行会数据 |
+| `@ReloadGuildAll` | `@ReloadGuildAll` | 重新加载全部行会数据（预留） |
+| `@ReloadLineNotice` | `@ReloadLineNotice` | 重新加载系统滚动公告（`LineNotice.txt`） |
+| `@ReloadAbuse` | `@ReloadAbuse` | 重新加载敏感词过滤配置（`!Abuse.txt`） |
+| `@ReloadDiary` | `@ReloadDiary` | 重新加载任务日记配置（预留） |
+
+### 踢人、禁言、封号与运维控制
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@Kick` | `@Kick 角色名` | 将指定在线玩家强制踢下线 |
+| `@Reconnection` | `@Reconnection 角色名 服务器地址` | 令指定玩家重连到指定节点 |
+| `@Shutup` | `@Shutup 角色名 [分钟数]` | 禁言指定玩家（禁止所有公屏/私聊发言） |
+| `@ReleaseShutup` | `@ReleaseShutup 角色名` | 解除指定玩家的禁言状态 |
+| `@ShutupList` | `@ShutupList` | 查看当前处于禁言列表中的玩家 |
+| `@DisableSendMsg` | `@DisableSendMsg 角色名` | 将玩家加入发言静默过滤列表（本人可见、他人完全看不到） |
+| `@EnableSendMsg` | `@EnableSendMsg 角色名` | 将玩家移出发言静默过滤列表 |
+| `@DisableSendMsgList` | `@DisableSendMsgList` | 查看发言静默过滤列表 |
+| `@DisableFilter` | `@DisableFilter` | 临时开启/关闭全局脏话过滤功能 |
+| `@DenyIPLogon` | `@DenyIPLogon IP地址 [0或1]` | 封禁指定 IP 登录（第 2 参数 `1` 为永久写入列表，`0` 为临时） |
+| `@DelDenyIPLogon` | `@DelDenyIPLogon IP地址` | 解封指定 IP |
+| `@ShowDenyIPLogon` | `@ShowDenyIPLogon` | 查看当前禁止登录的 IP 列表 |
+| `@DenyAccountLogon` | `@DenyAccountLogon 账号 [0或1]` | 封禁指定账号登录（`1` 为永久，`0` 为临时） |
+| `@DelDenyAccountLogon` | `@DelDenyAccountLogon 账号` | 解封指定账号 |
+| `@ShowDenyAccountLogon` | `@ShowDenyAccountLogon` | 查看禁止登录的账号列表 |
+| `@DenyCharNameLogon` | `@DenyCharNameLogon 角色名 [0或1]` | 封禁指定角色名登录（`1` 为永久，`0` 为临时） |
+| `@DelDenyCharNameLogon` | `@DelDenyCharNameLogon 角色名` | 解封指定角色名 |
+| `@ShowDenyCharNameLogon` | `@ShowDenyCharNameLogon` | 查看禁止登录的角色名列表 |
+| `@ClrPassword` | `@ClrPassword 角色名` | 管理员强制清除目标玩家的仓库/登录密码 |
+| `@ClearPlacingItem` | `@ClearPlacingItem 小时数` | 清理寄售/拍卖行中超过指定小时数的滞留物品 |
+| `@CHGUSERFULL` | `@CHGUSERFULL 人数` | 动态调整当前服务器最大在线人数上限 |
+| `@CHGZENFASTSTEP` | `@CHGZENFASTSTEP 数值` | 动态调整刷怪步进速度 |
+
+---
+
+## 四、角色、货币、物品、技能与变量调试命令
+
+以下 63 条命令主要用于测试调优角色属性、发放/修改装备与货币、增删技能、查看与修改任务变量等。默认权限均为 `10/10`。
+
+### 角色等级、外观、状态与属性
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@Level` | `@Level 等级` | 调整 GM 自己的等级 |
+| `@AdjustLevel` | `@AdjustLevel 角色名 等级` | 调整指定在线玩家的等级 |
+| `@AdjustExp` | `@AdjustExp 角色名 经验值` | 调整指定在线玩家的当前经验值 |
+| `@AdjustTestLevel` | `@AdjustTestLevel 等级` | 测试用等级调整（预留） |
+| `@Level0` | `@Level0` | 等级清零（预留） |
+| `@ReNewLevel` | `@ReNewLevel 角色名 [转生数]` | 查看或调整指定玩家的转生等级（留空则仅查看） |
+| `@HeroLevel` | `@HeroLevel 角色名 等级` | 调整指定玩家英雄的等级 |
+| `@改变忠诚` | `@改变忠诚 数值` | 调整当前角色英雄的忠诚度（范围 `0 ~ 10000`） |
+| `@ChangeJob` | `@ChangeJob 角色名 职业` | 修改玩家职业（`Warr` 战士 / `Wizard` 法师 / `Taos` 道士） |
+| `@ChangeGender` | `@ChangeGender 角色名 性别` | 修改玩家性别（`男` / `女`） |
+| `@hair` | `@hair 角色名 类型值` | 修改指定玩家的发型编号，立即同步周围视野并写入存档 |
+| `@ReAlive` | `@ReAlive 角色名` | 立即复活指定已死亡的玩家 |
+| `@Kill` | `@Kill [角色名]` | 击杀指定玩家；留空时击杀面前正对的怪物 |
+| `@FreePK` | `@FreePK 角色名` | 清除指定玩家的全部 PK 值（洗红名） |
+| `@PKpoint` | `@PKpoint 角色名` | 查看指定玩家当前的 PK 值 |
+| `@IncPkPoint` | `@IncPkPoint 角色名 点数` | 增加指定玩家的 PK 值 |
+| `@BonusPoint` | `@BonusPoint 角色名 点数` | 给指定玩家增加可分配属性点 |
+| `@DelBonusPoint` | `@DelBonusPoint 角色名` | 清除指定玩家的剩余属性点 |
+| `@RestBonusPoint` | `@RestBonusPoint 角色名` | 重置指定玩家的已分配属性点以便重新加点 |
+| `@SetPermission` | `@SetPermission 角色名 权限(0-10)` | 在线临时调整指定玩家的 GM 权限等级 |
+| `@DearName` | `@DearName 角色名 配偶名` | 修改玩家配偶名（填 `无` 表示清除婚姻关系） |
+| `@MasterName` | `@MasterName 角色名 师徒名 [身份]` | 修改玩家师徒关系（填 `无` 表示清除） |
+| `@LuckyPoint` | `@LuckyPoint 角色名 [控制符] [点数]` | 查看或调整玩家角色幸运点 |
+| `@ChangeLuck` | `@ChangeLuck` | 调整幸运值（预留） |
+| `@Hunger` | `@Hunger 角色名 数值` | 查看或调整玩家饥饿度 |
+| `@NameColor` | `@NameColor` | 角色名颜色调试（预留） |
+| `@Transparency` | `@Transparency` | 透明度调试（预留） |
+| `@Backstep` | `@Backstep 方向 步数` | 测试角色击退/后退效果 |
+| `@ShowEffect` | `@ShowEffect 特效编号` | 在自身位置播放指定编号的客户端特效 |
+| `@TestStatus` | `@TestStatus 状态位 时长(秒)` | 给自己添加指定状态位（如麻痹/中毒等）用于测试 |
+| `@TestSpeedMode` | `@TestSpeedMode` | 开关 GM 本人的速度调试输出模式 |
+
+### 货币与装备物品操作
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@make` | `@make 物品名 [数量]` | 刷出指定物品到 GM 背包（权限不足最高级时受允许/禁止制造列表限制） |
+| `@Supermake` | `@Supermake 装备位 属性编号 数值` | 直接修改自己身上指定部位装备的极品属性或持久（属性编号 `0~13` 为附加属性，`14` 为当前持久，`15` 为最大持久） |
+| `@RefineWeapon` | `@RefineWeapon 攻击 魔法 道术 准确` | 直接为身上佩戴的武器追加攻魔道与准确属性 |
+| `@ChangeWeaponDura` | `@ChangeWeaponDura` | 修改武器持久（预留） |
+| `@DeleteItem` | `@DeleteItem 角色名 物品名 [数量]` | 删除目标玩家背包中指定名称与数量的物品 |
+| `@ClearBag` | `@ClearBag 角色名` | 清空目标玩家背包内的全部物品 |
+| `@TestGetBagItem` | `@TestGetBagItem [参数]` | 调试查看或遍历背包物品信息 |
+| `@ChangeItemName` | `@ChangeItemName 物品序号 物品IDX 新名称` | 为指定序号的装备自定义显示名称 |
+| `@BindUseItem` | `@BindUseItem 角色名 装备部位 绑定方式` | 将目标身上指定部位的装备绑定到 `帐号` / `人物` / `IP` |
+| `@AddGold` | `@AddGold 角色名 数量` | 给目标玩家增加指定数量的金币 |
+| `@DelGold` | `@DelGold 角色名 数量` | 扣除目标玩家指定数量的金币 |
+| `@GameGold` | `@GameGold 角色名 (+ / - / =) 数量` | 增加、扣除或设定目标玩家的元宝数量 |
+| `@GamePoint` | `@GamePoint 角色名 (+ / - / =) 数量` | 增加、扣除或设定目标玩家的游戏点数量 |
+| `@AddGamePoint` | `@AddGamePoint 角色名 数量` | 增加目标玩家的元宝/游戏点 |
+| `@DelGamePoint` | `@DelGamePoint 角色名 数量` | 扣除目标玩家的元宝/游戏点 |
+| `@CreditPoint` | `@CreditPoint 角色名 (+ / - / =) 点数` | 增加、扣除或设定目标玩家的声望点数 |
+| `@Test_GOLD_Change` | `@Test_GOLD_Change` | 金币变动测试（预留） |
+
+### 技能与任务变量调试
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@Training` | `@Training 角色名 技能名 等级(0-3)` | 调整指定玩家已有技能的修炼等级 |
+| `@TrainingSkill` | `@TrainingSkill 角色名 技能名 等级(0-3)` | 为指定玩家添加新技能并设定修炼等级 |
+| `@DeleteSkill` | `@DeleteSkill 角色名 技能名(或All)` | 删除玩家指定技能，填 `All` 则删除全部技能 |
+| `@OPDeleteSkill` | `@OPDeleteSkill` | 强制删除技能（预留） |
+| `@ClearMission` | `@ClearMission 角色名` | 清除指定玩家的全部任务标志 |
+| `@showflag` | `@showflag 角色名 标志编号` | 查看指定玩家某任务标志（Flag）的当前值 |
+| `@setflag` | `@setflag 角色名 标志编号 0或1` | 设置指定玩家某任务标志的开关值 |
+| `@showopen` | `@showopen 角色名 编号` | 查看指定玩家扩展开启标志（Open）的当前值 |
+| `@setopen` | `@setopen 角色名 编号 数值` | 设置指定玩家扩展开启标志的值 |
+| `@showunit` | `@showunit 角色名 编号` | 查看指定玩家单元标志（Unit）的当前值 |
+| `@setunit` | `@setunit 角色名 编号 数值` | 设置指定玩家单元标志的值 |
+| `@FireBurn` | `@FireBurn 类型 持续秒数 伤害` | 在自身脚下生成一个火墙/地面持续伤害事件 |
+| `@TestFire` | `@TestFire 范围 类型 时长 伤害` | 在周围区域批量铺设火墙事件用于测试 |
+| `@MobFireBurn` | `@MobFireBurn 地图号 X Y 类型 时长 伤害` | 在指定地图坐标生成火墙/地面伤害事件 |
+| `@Ball` | `@Ball` | 精神波调试（预留） |
+
+---
+
+## 五、怪物、Smart 人形怪、行会攻城与活动命令
+
+以下 34 条命令覆盖刷怪、清怪、Smart 智能人形怪调试、NPC 临时生成、行会与沙巴克攻城管理以及全服活动控制。默认权限均为 `10/10`。
+
+### 刷怪、清怪与 Smart 人形怪
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@Mob` | `@Mob 怪物名 [数量] [等级] [阵营]` | 在自己身边刷出指定名称和数量的怪物 |
+| `@SmartMob` | `@SmartMob 怪物名 [数量] [智商档位]` | **内置人形怪专用刷怪命令**（命令字固定不可通过 `Command.ini` 修改）。单次最多刷 `64` 只，支持指定智商档位：`Low` / `Medium` / `High` |
+| `@RecallMob` | `@RecallMob 怪物名 [数量] [等级] [叛变时间]` | 召唤指定怪物作为自己的宝宝 |
+| `@Mission` | `@Mission X Y` | 设定怪物攻城的集中目标坐标（配合 `@MobPlace` 使用） |
+| `@MobPlace` | `@MobPlace X Y 怪物名 数量` | 在当前地图指定坐标刷出攻城怪物并向 `@Mission` 坐标集结（大刀守卫不会攻击此类怪物） |
+| `@ClearMon` | `@ClearMon 地图号(*) 怪物名(*) 掉物(0/1)` | 清理指定地图（`*` 表示所有地图）的指定怪物（`*` 表示所有怪物）；受 `NoClearMonList.txt` 不清理清单保护 |
+| `@MobNpc` | `@MobNpc NPC名 地图名 外观 [方向]` | 在身边临时生成一个 NPC 用于测试 |
+| `@DelNpc` | `@DelNpc NPC名` | 删除面前或指定的临时 NPC |
+| `@NpcScript` | `@NpcScript NPC名 [参数]` | 触发或调试指定 NPC 脚本 |
+
+<Tip>
+  `@SmartMob` 在调试智能人形怪 AI 时非常实用。例如在身边刷出 3 只高智商人形怪，直接输入 `@SmartMob 战神人形怪 3 High` 即可在面前生成并自动纳入引擎管理。
+</Tip>
+
+### 行会、沙巴克与攻城战
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@AddGuild` | `@AddGuild 行会名 掌门角色名` | 直接创建一个新行会并指定掌门 |
+| `@DelGuild` | `@DelGuild 行会名` | 解散并删除指定行会 |
+| `@ChangeSabukLord` | `@ChangeSabukLord 行会名` | 变更沙巴克城堡归属行会（预留） |
+| `@ForcedWallconquestWar` | `@ForcedWallconquestWar [城堡名]` | 强行立即开启或结束沙巴克攻城战 |
+| `@SabukWallGold` | `@SabukWallGold [城堡名] [控制符] [数量]` | 查看或调整沙巴克城堡资金 |
+| `@SbkDoor` | `@SbkDoor 参数` | 沙巴克城门控制（预留） |
+| `@ContestPoint` | `@ContestPoint 行会名` | 查看行会争霸赛得分 |
+| `@StartContest` | `@StartContest` | 开启行会争霸赛 |
+| `@EndContest` | `@EndContest` | 结束行会争霸赛 |
+| `@Announcement` | `@Announcement` | 发布行会争霸/赛事公告 |
+| `@Attack` | `@Attack` | 攻城攻击控制（预留） |
+
+### 全服活动、祈祷与提问
+
+| 默认命令 | 格式示例 | 功能说明 |
+| --- | --- | --- |
+| `@StartQuest` | `@StartQuest 标签名` | 触发全服提问/脚本推送，所有在线玩家同时弹出对应窗口 |
+| `@祈祷生效` | `@祈祷生效` | 手动触发祈祷套装全服生效（宝宝叛变事件） |
+| `@停止叛变` | `@停止叛变` | 提前停止祈祷生效/宝宝叛变状态 |
+| `@LotteryTicket` | `@LotteryTicket` | 查看当前服务器彩票中奖与开奖统计 |
+| `@AddToItemEvent` | `@AddToItemEvent` | 物品掉落活动配置（预留） |
+| `@AddToItemEventAsPieces` | `@AddToItemEventAsPieces` | 碎片物品活动配置（预留） |
+| `@ItemEventList` | `@ItemEventList` | 查看物品活动列表（预留） |
+| `@StartingGiftNo` | `@StartingGiftNo` | 起始礼包编号设置（预留） |
+| `@DeleteAllItemEvent` | `@DeleteAllItemEvent` | 清空物品活动（预留） |
+| `@StartItemEvent` | `@StartItemEvent` | 启动物品活动（预留） |
+| `@ItemEventTerm` | `@ItemEventTerm` | 物品活动周期设置（预留） |
+| `@OXQuizRoom` | `@OXQuizRoom` | OX 答题房间控制（预留） |
+| `@gsa` | `@gsa` | 全局测试命令（预留） |
+| `@Testga` | `@Testga` | 全局测试命令（预留） |

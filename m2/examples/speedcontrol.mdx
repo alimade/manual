@@ -1,174 +1,212 @@
 ---
-title: "封挂设置"
-description: "引擎内置封速，完美封杀各种秒杀挂，全部免费使用"
+title: "封挂与速度控制"
+description: "引擎内置网关封速、组合动作间隔、挖肉节流、单步移动严格校验与地图级速度覆盖完整配置指南"
+mode: "wide"
 ---
 
-# 通用控制
+引擎内置免费封速体系，由 M2 控制台统一配置并实时同步至游戏网关（RunGate）执行，同时在服务端核心层对人物走、跑、骑马单步距离执行严格校验，可有效拦截变速挂、多倍攻击、瞬移错位与高频刷包。
 
-## 简单使用
+## 全局速度控制（M2 控制台）
+
+配置入口位于 M2 控制台 **`选项 → 参数设置 → 游戏速度`**，分为 **「基本」** 与 **「外挂」** 两个页签。
 
 <img
   src="/images/image-4.png"
-  alt="Image"
-  style={{ width:"62%" }}
+  alt="M2 参数设置游戏速度界面"
+  style={{ width: "62%" }}
 />
 
-封速主要分为间隔控制和并发量控制（又称封多倍），控制模式根据两种方式来做：
+### 4 种控制模式说明
 
-- 停顿 - 当触发之后，玩家将会进入停顿 3 秒（时间内置固定）
-- 反弹 - 当触发之后，玩家将会出现卡刀现象
-- 忽略 - 当触发之后，玩家的攻击表象是成功但没有实际伤害
-- 脚本 - 更加灵活的模式处理方式，支持少量的变量（搭配脚本编辑使用），具体查看下面的脚本编辑示例
+间隔控制、并发量（多倍）控制以及外挂动作检测均支持以下 4 种处置模式（对应配置文件中的数值 `0 ~ 3`）：
+
+| 模式编号 | 模式名称 | 触发后的实际表现 |
+| --- | --- | --- |
+| `0` | **停顿** | 触发超速后，角色强制进入 **3 秒停顿**，期间后续动作全部被拦截（时间内置固定） |
+| `1` | **反弹** | 触发后直接拒绝本次动作，客户端表现为卡刀、原地拉回或动作失败 |
+| `2` | **忽略** | 客户端表面上播放了动作，但请求被网关静默丢弃，不会产生实际伤害或移动效果 |
+| `3` | **脚本** | 交由自定义速度处理脚本（`[@IllegalHandle]`）按角色属性动态判断并执行对应惩罚 |
 
 <Note>
-  一般使用 “基本” 封速就可以了，“外挂” 选项中一般不需要启用
+  日常开服一般只启用 **「基本」** 页签下的间隔控制、并发量控制与组合速度控制即可；**「外挂」** 页签属于滑动时间窗口频次检测，通常仅在有精细反外挂脚本需求时按需开启。
 </Note>
 
-## 速度监控
+### 基本速度设置详解
+
+「基本」页签包含以下 5 块核心控制：
+
+1. **间隔控制（毫秒）**：限制相邻两次同类动作的最小时间间隔，支持 **攻击、魔法、跑步、走路、转向、挖肉** 6 类动作。
+   - **挖肉节流**：与攻击、移动共享同一套网关节流逻辑。启用间隔控制后，过快的连续挖肉会被按当前间隔控制模式拦截，并在 RunGate 速度监控中单独统计正常次数与违规次数。
+2. **并发量控制（封多倍）**：限制同一批请求中允许并发执行的最大动作次数（默认均为 `1`）。加大该值会放行双倍/多倍攻击，数值过高可能导致服务端处理压力剧增并引发同屏其他玩家原地“幻刀”，请结合版本节奏谨慎调整。
+3. **组合速度设置**：点击 **「组合速度设置」** 按钮可打开组合动作面板，控制连续切换不同动作之间的最小间隔（毫秒）：
+   - 通用组合操作间隔
+   - 跑位刺杀间隔（刺杀 + 跑步）
+   - 跑位攻击间隔（普通攻击 + 跑步）
+   - 走位攻击间隔（普通攻击 + 走路）
+   - 跑位魔法间隔（施法 + 跑步）
+4. **装备速度控制**：设置每 1 点装备加速属性可缩减的时间（默认 `50` 毫秒；数值越小限制越严）。
+5. **人物弯腰控制**：设置受击停留时间，以及是否开启「人物无弯腰动作」或「人物自己不弯腰」。
+
+## RunGate 速度监控
+
+在 M2 保存游戏速度配置后，最新参数会自动同步给已连接的 RunGate。打开 RunGate 的速度监控窗口，即可实时查看每位在线玩家的各类动作间隔、并发量与违规计数。
 
 <img
   src="/images/image-8.png"
-  alt="Image"
-  style={{ width:"73%" }}
+  alt="RunGate 实时速度监控界面"
+  style={{ width: "73%" }}
 />
 
-当 M2Server 的游戏速度保存之后会同步至游戏网关(RunGate)，如果有玩家在线就可以查看相关的速度信息，这里查看的玩家速度信息都是实时的数据，如果间隔到 0 了说明玩家每刀都有效果，开了多倍之后数据量会非常庞大可能会导致 M2Server 处理不过来产生的其他玩家原地 “幻刀” 问题，注意合理设置。
+排障观察要点：
+- 如果某玩家对应动作的监控间隔长期贴近 `0` 毫秒，说明其每刀/每步几乎都在无延迟生效，需要适当收紧对应间隔或开启并发量控制。
+- 开启并发量放宽（多倍）时，应同步观察网关流量与主线程负载，避免产生全服卡顿或幻刀现象。
 
-## 脚本设置
+## 自定义封挂脚本（`[@IllegalHandle]`）
+
+当控制模式选为 **`3`（脚本）** 时，点击对应的 **「脚本编辑」** 按钮即可编写处理逻辑。脚本入口固定为 `[@IllegalHandle]`：
 
 ```txt
 [@IllegalHandle]
 #IF
 $HUM.Level > 100
 #ACT
-SendMsg 请不要进行非法操作，注意和谐社会!!! 255 252
+SendMsg 请不要进行非法操作，注意和谐游戏环境!!! 255 252
 ReturnFail
 #ELSEACT
 ReturnSkip
 ```
 
-脚本处理中目前暂时只支持一些简单的人物变量判断和返回，参考如下：\
-\
-变量
+### 支持的角色变量
 
-- \$HUM.Level - 人物等级
-- \$Hum.LuckyPoint - 幸运
-- \$Hum.SpeedPoint - 速度
-- \$Hum.AC1 - 防御低值
-- \$Hum.AC2 - 防御高值
-- \$Hum.MAC1 - 魔御低值
-- \$Hum.MAC2 - 魔御高值
-- \$Hum.DC1 - 攻击低值
-- \$Hum.DC2 - 攻击高值
-- \$Hum.MC1 - 魔法低值
-- \$Hum.MC2 - 魔法高值
-- \$Hum.SC1 - 道术低值
-- \$Hum.SC2 - 道术高值
-- \$Hum.HP - 人物血量
-- \$Hum.MP - 人物蓝量
+| 变量名 | 含义 | 变量名 | 含义 |
+| --- | --- | --- | --- |
+| `$HUM.Level` | 人物等级 | `$Hum.DC1` / `$Hum.DC2` | 攻击下限 / 上限 |
+| `$Hum.LuckyPoint` | 幸运值 | `$Hum.MC1` / `$Hum.MC2` | 魔法下限 / 上限 |
+| `$Hum.SpeedPoint` | 敏捷/速度点 | `$Hum.SC1` / `$Hum.SC2` | 道术下限 / 上限 |
+| `$Hum.AC1` / `$Hum.AC2` | 防御下限 / 上限 | `$Hum.HP` | 当前血量 |
+| `$Hum.MAC1` / `$Hum.MAC2` | 魔御下限 / 上限 | `$Hum.MP` | 当前蓝量 |
 
-处理
+### 支持的 4 条处理动作
 
-- ReturnStop - 停顿处理，如: ReturnStop 3 (支持自定义秒)
-- ReturnFail - 反弹处理
-- ReturnSkip - 忽略处理
-- SendMsg - 发送消息，注意这里和 M2Server 版本中的使用有点不一样
+| 动作指令 | 用法示例 | 效果说明 |
+| --- | --- | --- |
+| `ReturnStop` | `ReturnStop 3` | 停顿处理，支持自定义停顿秒数（不填默认按内置时长） |
+| `ReturnFail` | `ReturnFail` | 反弹处理（拒绝当前动作） |
+| `ReturnSkip` | `ReturnSkip` | 忽略处理（表面执行、实际丢弃无伤害） |
+| `SendMsg` | `SendMsg 提示内容 前景色 背景色` | 向该玩家发送系统提示（注意参数格式与 M2 普通 NPC 脚本不同） |
 
-<Note>如果支持的不够请在 KOOK 中提需求，合理的话我们会慎重考虑进行扩展.</Note>
+## 走 / 跑 / 骑马单步距离严格校验
 
-# 地图控制
+除了网关层的速度频率限制，服务端核心层对玩家移动请求**默认内置单步距离严格校验**，**无需任何额外开关**，始终对所有在线客户端统一生效：
 
-地图控制用于按地图覆盖全局速度，策略是“全局基线 + 地图 ini 按键覆盖”。
+| 移动类型 | 合法单步距离 | 校验规则 |
+| --- | --- | --- |
+| 走路 | 恰好 **1 格** | 仅允许朝 8 方向移动 1 格 |
+| 跑步 | 恰好 **2 格** | 仅允许朝 8 方向直线或对角移动 2 格 |
+| 骑马跑 | 恰好 **3 格** | 仅允许朝 8 方向直线或对角移动 3 格 |
 
-## 地图写法
+行为特点与注意事项：
+- **超距或步长不符直接拦截**：如果客户端上报的目标坐标与服务端当前位置不满足对应的单步距离（例如伪造超距瞬移、1 格跑步或 4 格走路），服务端会直接返回动作失败，不会更新角色坐标。
+- **不掩盖错位**：当网络波动导致客户端与服务端坐标错位时，服务端不会“凑合放行”产生幽灵移动；玩家通过回城、传送或切换地图即可恢复对齐。
+- **不影响正常传送与 AI**：地图传送点切图、脚本传送、GM 传送以及怪物、宝宝、英雄、假人的移动均不受此单步校验限制。
 
-在 `Envir/MapInfo.txt` 的目标地图行增加：
+## 地图级速度覆盖（`@SPEED` / `SPEED`）
 
-```txt
-[D717 霸王教主之家] FIGHT NORECONNECT(MAPMOVE) NOPOSITIONMOVE SPEED(沙巴克皇宫.ini)
-```
+如果希望特定活动地图（如沙巴克皇宫、PK 竞技场、打宝专图）采用与全服不同的封速标准，可以使用地图级速度覆盖功能。其策略为 **「全局速度基线 + 地图 ini 按键覆盖」**：地图 ini 中出现的键会覆盖全局配置，未出现的键继续沿用全局设置。
 
-## 文件路径
+### 1. 在 `MapInfo.txt` 中绑定速度文件
 
-`SPEED(沙巴克皇宫.ini)` 对应文件：
+在 `Mir200\Envir\MapInfo.txt` 的目标地图行末尾添加 `@SPEED(文件名.ini)` 或 `SPEED(文件名.ini)`（两种写法均兼容）：
 
 ```txt
-Envir/Speed_Def/沙巴克皇宫.ini
+[D717 霸王教主之家] FIGHT NORECONNECT(MAPMOVE) NOPOSITIONMOVE @SPEED(沙巴克皇宫.ini)
 ```
 
-## 可覆盖 KEY（完整）
+### 2. 创建地图速度配置文件
 
-`[GameSettingSpeedBasic]`
+对应配置文件统一放在 `Mir200\Envir\Speed_Def\` 目录下，例如：
 
-1. `IntervalEnabled` - 速度开关
-2. `IntervalControlMode` - 模式
-3. `IntervalHit` - 攻击
-4. `IntervalSpell` - 魔法
-5. `IntervalRun` - 跑步
-6. `IntervalWalk` - 走路
-7. `IntervalTurn` - 转向
-8. `IntervalButch` - 挖肉
-9. `MultipleEnabled` - 多倍开关
-10. `MultipleControlMode` - 模式
-11. `MultipleHit` - 攻击 
-12. `MultipleSpell` - 魔法
-13. `MultipleRun` - 跑步
-14. `MultipleWalk` - 走路
-15. `MultipleTurn` - 转向
-16. `MultipleButch` - 挖肉
-17. `IntervalCombinationEnabled` - 组合开关
-18. `IntervalCombinationGeneral` - 通用控制
-19. `IntervalCombinationLongHitAndRunEnabled` - 刺杀跑步
-20. `IntervalCombinationLongHitAndRun` - 刺杀跑步
-21. `IntervalCombinationHitAndRunEnabled` - 攻击跑步
-22. `IntervalCombinationHitAndRun` - 攻击跑步
-23. `IntervalCombinationHitAndWalkEnabled` - 攻击走路
-24. `IntervalCombinationHitAndWalk` - 攻击走路
-25. `IntervalCombinationSpellAndRunEnabled` - 魔法跑步
-26. `IntervalCombinationSpellAndRun` - 魔法跑步
+```txt
+Mir200\Envir\Speed_Def\沙巴克皇宫.ini
+```
 
-`[GameSettingSpeedWG]`
+### 3. `[GameSettingSpeedBasic]` 全部可覆盖键说明
 
-1. `Enabled`
-2. `HitCheckTime`
-3. `HitCheckCount`
-4. `HitCheckMaxCount`
-5. `HitDebugEnabled`
-6. `HitQFunctionEnabled`
-7. `HitControlMode`
-8. `SpellCheckTime`
-9. `SpellCheckCount`
-10. `SpellCheckMaxCount`
-11. `SpellDebugEnabled`
-12. `SpellQFunctionEnabled`
-13. `SpellControlMode`
-14. `WalkCheckTime`
-15. `WalkCheckCount`
-16. `WalkCheckMaxCount`
-17. `WalkDebugEnabled`
-18. `WalkQFunctionEnabled`
-19. `WalkControlMode`
-20. `RunCheckTime`
-21. `RunCheckCount`
-22. `RunCheckMaxCount`
-23. `RunDebugEnabled`
-24. `RunQFunctionEnabled`
-25. `RunControlMode`
+| 配置键名 | 类型 | 中文含义与说明 |
+| --- | --- | --- |
+| `IntervalEnabled` | 布尔 | 是否启用间隔控制总开关（`True` / `False`） |
+| `IntervalControlMode` | 整数 | 间隔超速处置模式：`0` 停顿 / `1` 反弹 / `2` 忽略 / `3` 脚本 |
+| `IntervalHit` | 整数 | 攻击最小间隔（毫秒） |
+| `IntervalSpell` | 整数 | 魔法施放最小间隔（毫秒） |
+| `IntervalRun` | 整数 | 跑步最小间隔（毫秒） |
+| `IntervalWalk` | 整数 | 走路最小间隔（毫秒） |
+| `IntervalTurn` | 整数 | 转向最小间隔（毫秒） |
+| `IntervalButch` | 整数 | 挖肉最小间隔（毫秒） |
+| `MultipleEnabled` | 布尔 | 是否启用并发量（多倍）控制总开关 |
+| `MultipleControlMode` | 整数 | 并发量超限处置模式：`0` 停顿 / `1` 反弹 / `2` 忽略 / `3` 脚本 |
+| `MultipleHit` | 整数 | 攻击允许最大并发数（默认 `1`） |
+| `MultipleSpell` | 整数 | 魔法允许最大并发数（默认 `1`） |
+| `MultipleRun` | 整数 | 跑步允许最大并发数（默认 `1`） |
+| `MultipleWalk` | 整数 | 走路允许最大并发数（默认 `1`） |
+| `MultipleTurn` | 整数 | 转向允许最大并发数（默认 `1`） |
+| `MultipleButch` | 整数 | 挖肉允许最大并发数（默认 `1`） |
+| `IntervalCombinationEnabled` | 布尔 | 是否启用组合动作间隔控制总开关 |
+| `IntervalCombinationGeneral` | 整数 | 通用组合动作最小间隔（毫秒） |
+| `IntervalCombinationLongHitAndRunEnabled` | 布尔 | 是否启用跑位刺杀间隔控制 |
+| `IntervalCombinationLongHitAndRun` | 整数 | 跑位刺杀最小间隔（毫秒） |
+| `IntervalCombinationHitAndRunEnabled` | 布尔 | 是否启用跑位攻击间隔控制 |
+| `IntervalCombinationHitAndRun` | 整数 | 跑位攻击最小间隔（毫秒） |
+| `IntervalCombinationHitAndWalkEnabled` | 布尔 | 是否启用走位攻击间隔控制 |
+| `IntervalCombinationHitAndWalk` | 整数 | 走位攻击最小间隔（毫秒） |
+| `IntervalCombinationSpellAndRunEnabled` | 布尔 | 是否启用跑位魔法间隔控制 |
+| `IntervalCombinationSpellAndRun` | 整数 | 跑位魔法最小间隔（毫秒） |
 
-## 地图 ini 示例
+### 4. `[GameSettingSpeedWG]` 全部可覆盖键说明
+
+该段对应 M2 速度设置中 **「外挂」** 页签的动作滑动窗口频次检测，4 类动作（攻击 `Hit` / 魔法 `Spell` / 走路 `Walk` / 跑步 `Run`）各包含 6 项完全对称的参数：
+
+| 配置键名 | 类型 | 中文含义与说明 |
+| --- | --- | --- |
+| `Enabled` | 布尔 | 是否启用外挂动作加速检测总开关 |
+| `HitCheckTime` | 整数 | 攻击检测统计时间窗口（毫秒） |
+| `HitCheckCount` | 整数 | 上述时间窗口内允许的最大攻击次数 |
+| `HitCheckMaxCount` | 整数 | 攻击连续超速达到多少次后触发 QFunction 脚本 |
+| `HitDebugEnabled` | 布尔 | 是否输出攻击加速检测调试信息 |
+| `HitQFunctionEnabled` | 布尔 | 攻击连续超速达标时是否触发 `QFunction-0.txt` 的 `[@UsePlugin]` |
+| `HitControlMode` | 整数 | 攻击加速处置模式：`0` 停顿 / `1` 反弹 / `2` 忽略 / `3` 脚本 |
+| `SpellCheckTime` | 整数 | 魔法检测统计时间窗口（毫秒） |
+| `SpellCheckCount` | 整数 | 上述时间窗口内允许的最大施法次数 |
+| `SpellCheckMaxCount` | 整数 | 魔法连续超速达到多少次后触发 QFunction 脚本 |
+| `SpellDebugEnabled` | 布尔 | 是否输出魔法加速检测调试信息 |
+| `SpellQFunctionEnabled` | 布尔 | 魔法连续超速达标时是否触发 `QFunction-0.txt` 的 `[@UsePlugin]` |
+| `SpellControlMode` | 整数 | 魔法加速处置模式：`0` 停顿 / `1` 反弹 / `2` 忽略 / `3` 脚本 |
+| `WalkCheckTime` | 整数 | 走路检测统计时间窗口（毫秒） |
+| `WalkCheckCount` | 整数 | 上述时间窗口内允许的最大走路次数 |
+| `WalkCheckMaxCount` | 整数 | 走路连续超速达到多少次后触发 QFunction 脚本 |
+| `WalkDebugEnabled` | 布尔 | 是否输出走路加速检测调试信息 |
+| `WalkQFunctionEnabled` | 布尔 | 走路连续超速达标时是否触发 `QFunction-0.txt` 的 `[@UsePlugin]` |
+| `WalkControlMode` | 整数 | 走路加速处置模式：`0` 停顿 / `1` 反弹 / `2` 忽略 / `3` 脚本 |
+| `RunCheckTime` | 整数 | 跑步检测统计时间窗口（毫秒） |
+| `RunCheckCount` | 整数 | 上述时间窗口内允许的最大跑步次数 |
+| `RunCheckMaxCount` | 整数 | 跑步连续超速达到多少次后触发 QFunction 脚本 |
+| `RunDebugEnabled` | 布尔 | 是否输出跑步加速检测调试信息 |
+| `RunQFunctionEnabled` | 布尔 | 跑步连续超速达标时是否触发 `QFunction-0.txt` 的 `[@UsePlugin]` |
+| `RunControlMode` | 整数 | 跑步加速处置模式：`0` 停顿 / `1` 反弹 / `2` 忽略 / `3` 脚本 |
+
+### 5. 可直接复制的完整地图 ini 示例
 
 ```ini
 [GameSettingSpeedBasic]
 IntervalEnabled=True
-IntervalControlMode=0
+IntervalControlMode=1
 IntervalHit=380
 IntervalSpell=480
 IntervalRun=80
 IntervalWalk=120
 IntervalTurn=100
 IntervalButch=250
-MultipleEnabled=False
-MultipleControlMode=0
+MultipleEnabled=True
+MultipleControlMode=1
 MultipleHit=1
 MultipleSpell=1
 MultipleRun=1
@@ -187,40 +225,37 @@ IntervalCombinationSpellAndRunEnabled=True
 IntervalCombinationSpellAndRun=100
 
 [GameSettingSpeedWG]
-Enabled=True
+Enabled=False
 HitCheckTime=400
 HitCheckCount=1
 HitCheckMaxCount=5
 HitDebugEnabled=False
 HitQFunctionEnabled=False
-HitControlMode=0
+HitControlMode=1
 SpellCheckTime=500
 SpellCheckCount=1
 SpellCheckMaxCount=5
 SpellDebugEnabled=False
 SpellQFunctionEnabled=False
-SpellControlMode=0
+SpellControlMode=1
 WalkCheckTime=120
 WalkCheckCount=1
 WalkCheckMaxCount=6
 WalkDebugEnabled=False
 WalkQFunctionEnabled=False
-WalkControlMode=0
+WalkControlMode=1
 RunCheckTime=80
 RunCheckCount=1
 RunCheckMaxCount=6
 RunDebugEnabled=False
 RunQFunctionEnabled=False
-RunControlMode=0
+RunControlMode=1
 ```
 
-## 生效时机
+### 6. 生效时机与注意事项
 
-1. 玩家登录后下发当前地图速度配置。
-2. 同服切图成功后实时重发速度配置。
-3. 地图未配置 `SPEED` 时，完全使用全局速度。
-4. 速度文件缺失或解析失败时，告警并回退全局，不阻断进图。
-
-## 当前不覆盖项
-
-地图控制仅覆盖布尔/数值字段，不覆盖 `*ControlScript` 脚本字段。
+1. 玩家登录进游戏后，服务端会自动下发当前所在地图对应的速度配置。
+2. 玩家同服切换到其他地图后，会实时重新下发新地图的速度配置；同图移动不会重复下发。
+3. 未配置 `@SPEED` 的地图完全沿用 M2 全局速度；如果配置的文件缺失或解析失败，M2 会记录告警日志并自动回退全局速度，不会阻断玩家进图。
+4. 地图 ini 仅覆盖布尔与数值类参数，不覆盖脚本内容（若模式设为 `3`，仍执行全局配置的 `[@IllegalHandle]` 脚本）。
+5. 修改地图速度文件后，在 M2 点击 `控制 → 重新加载 → 参数设置` 即可在线热重载。

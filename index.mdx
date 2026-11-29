@@ -1,22 +1,45 @@
 ---
 title: "AlimadeM2 引擎介绍"
-description: "主打 IP 市场，完美兼容 HeroM2，自带封挂功能 "
+description: "主打经典 IP 生态，兼容 HeroM2 脚本，自带封挂、大背包、自动拾取与完整开服运维工具"
 ---
 
 <img
-  src="images/poster.png"
+  src="/images/poster.png"
   alt="AlimadeM2"
   title="AlimadeM2"
   className="mx-auto"
 />
 
-**下载地址**
+## 引擎定位与核心特性
 
-请加入本引擎的 KOOK 聊天频道进行获取:  [点击加入 AlimadeM2 KOOK 频道](https://kook.vip/9U5nh6)
+AlimadeM2 面向经典 2D 传奇 IP 玩法生态打造，在保持 HeroM2 脚本与数据习惯兼容的基础上，补齐了大量现代开服刚需能力：
 
-**功能介绍**
+- **长久免费使用**：核心服务端、游戏控制器、三道网关与封挂功能全部免费开放。
+- **高兼容脚本体系**：兼容 HeroM2 常用脚本，并扩展了 `#OR` 分组、`NOT` 取反、攻击与下属攻击触发、拾取触发、机器码变量与机器人定时调度。
+- **开箱即用的实用玩法**：内置[自动拾取](/m2/examples/autopickup)、[大背包](/dlq2024/bigbag)与无限仓库、[11 项元素系统](/m2/scripts/elements)、[可配置套装](/m2/scripts/suit-config)、独立盾牌槽位、怪物高级显名、`#CHILD` 多模式爆率、Smart 人形怪与[假人系统](/m2/scripts/dummy)。
+- **内置多层封挂与安全防护**：支持[速度控制与走跑步长校验](/m2/examples/speedcontrol)、地图级速度覆盖、RunGate 并发与聊天过滤、LoginGate 自动 CC 防护与防广告注册。
+- **完善的开服与运维工具**：配套[游戏控制器（GameCenter）](/ops/gamecenter)一键向导、[无响应监控自动重启](/gamecenter/monitor)、[DBServer 数据管理与一键修复](/ops/dbserver)、[LogServer 日志追踪](/ops/logserver)，以及 BDE 转 MDB 与合区工具。
 
-- 引擎长久主打白嫖免费
-- 完美兼容 HeroM2 脚本
-- 内置自动拾取 + 大背包
-- 封挂得到完美解决(具体请参考封挂文档)
+## 快速导览
+
+| 你想做什么 | 推荐入口 |
+| --- | --- |
+| 第一次接触，想尽快把服跑起来 | [服务端架构与目录说明](/getting-started/architecture) → [快速开服指南](/getting-started/quickstart) |
+| 写 NPC 对话、活动与系统脚本 | [脚本入门与语法规范](/m2/scripts/readme) → [变量大全](/m2/scripts/variables) → [事件触发](/m2/scripts/triggers) |
+| 查条件或动作命令用法 | [条件指令](/m2/scripts/conditions) · [动作指令](/m2/scripts/actions) |
+| 配地图、刷怪、爆率、装备与技能 | [地图配置](/m2/config/mapinfo) · [刷怪与爆率](/m2/config/monsters-drops) · [物品库与装备](/m2/config/items-db) · [技能伤害](/m2/magics/damage) |
+| 调封挂、防加速与网关安全 | [封挂与速度控制](/m2/examples/speedcontrol) · [RunGate 指南](/gates/rungate) · [LoginGate / SelGate](/gates/login-sel-gate) |
+| 日常运维、查日志、合区与防卡死 | [GameCenter](/ops/gamecenter) · [无响应监控](/gamecenter/monitor) · [DBServer](/ops/dbserver) · [配套工具](/ops/tools) |
+| 配置万能登陆器、大背包与微端 | [万能登陆器 2024](/dlq2024/index) · [自定义界面](/dlq2024/custom-ui) · [微端配置](/dlq2024/microsrv) |
+
+## 当前功能边界提醒
+
+为了避免你在策划或迁移版本时走弯路，以下几类常见衍生功能**当前暂不支持**：
+
+- **玩法类**：内功、经络、心法、连击、首饰盒、神佑、装备打孔镶嵌。
+- **数据库类**：不支持 MySQL（静态库推荐使用 Access MDB，也兼容 BDE 与 SQLite）。
+- **脚本差异类**：英雄前缀为 `$HERO.`（不支持 `H.`）；没有 `U` 变量；`T0..T999` 是全局临时字符串而非个人持久化变量。详情见 [脚本入门与语法规范](/m2/scripts/readme) 与 [核心玩法配置总览](/m2/gameplay/features)。
+
+## 获取与交流
+
+引擎安装包、配套登陆器与常用资料请加入官方 KOOK 频道获取：[点击加入 AlimadeM2 KOOK 频道](https://kook.vip/9U5nh6)。

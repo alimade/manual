@@ -1,44 +1,20 @@
-# AlimadeM2
+# AlimadeM2 用户手册
 
-Use the starter kit to get your docs deployed and ready to customize.
+本目录存放面向服主、版本制作者、脚本作者和运维人员的 Mintlify 用户手册源码。
 
-Click the green **Use this template** button at the top of this repo to copy the Mintlify starter kit. The starter kit contains examples with
+## 本地预览
 
-- Guide pages
-- Navigation
-- Customizations
-- API reference pages
-- Use of popular components
+需安装 Node.js（19 及以上版本），在当前目录（`docs.json` 所在目录）运行：
 
-[**Follow the full quickstart guide**](https://starter.mintlify.com/quickstart)
-
-## Development
-
-Install the [Mintlify CLI](https://www.npmjs.com/package/mint) to preview your documentation changes locally. To install, use the following command:
-
-```
+```powershell
 npm i -g mint
-```
-
-Run the following command at the root of your documentation, where your `docs.json` is located:
-
-```
 mint dev
 ```
 
-View your local preview at `http://localhost:3000`.
+启动后访问 `http://localhost:3000`，修改 `.mdx` 或 `docs.json` 会自动热更新。
 
-## Publishing changes
+## 维护约定
 
-Install our GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app) to propagate changes from your repo to your deployment. Changes are deployed to production automatically after pushing to the default branch.
-
-## Need help?
-
-### Troubleshooting
-
-- If your dev environment isn't running: Run `mint update` to ensure you have the most recent version of the CLI.
-- If a page loads as a 404: Make sure you are running in a folder with a valid `docs.json`.
-
-### Resources
-
-- [Mintlify documentation](https://mintlify.com/docs)
+- 面向使用者写作，只说明功能用途、配置方式、脚本写法与排障方法，不写源码实现细节。
+- 新增、移动或删除 `.mdx` 页面后，需同步更新 `docs.json` 导航索引。
+- 每个 `.mdx` 文件必须包含 `title` 与 `description` frontmatter，正文从 `##` 二级标题开始。

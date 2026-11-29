@@ -1,0 +1,195 @@
+---
+title: "机器人定时脚本"
+description: "Robot.txt、计划脚本与 RobotManage.txt 三文件配置、有效周期对照、使用边界与实战范例"
+mode: "wide"
+---
+
+## 三文件关系与运行机制
+
+机器人定时系统用于在无人交互的情况下，按固定间隔或定点时间自动执行全服脚本（如整点活动、定时刷 BOSS、全服公告、每日清零）。整个体系由以下 3 个文件协同工作：
+
+```txt
+Envir\Robot.txt（声明机器人与计划文件）
+   └── Envir\Robot_def\<计划文件名>.txt（配置 #AutoRun 定时规则与目标标签）
+          └── Envir\Robot_def\RobotManage.txt（编写 [@标签] 具体执行动作）
+```
+
+| 文件路径（相对 `Envir\`） | 职责说明 |
+| --- | --- |
+| `Robot.txt` | 注册系统机器人清单，每行声明一个机器人及其对应的计划脚本文件名 |
+| `Robot_def\<计划文件名>.txt` | 定义该机器人的所有 `#AutoRun` 定时调度规则 |
+| `Robot_def\RobotManage.txt` | 存放所有被机器人调用的 `[@标签]` 实际脚本逻辑 |
+
+### 1. 配置 `Envir\Robot.txt`
+
+每行格式为 `机器人名称 计划文件名`（以空格或 Tab 分隔，**计划文件名不写 `.txt` 后缀**，行首 `;` 为注释）：
+
+```txt
+; 机器人名称  对应 Envir\Robot_def\ 下的计划文件名（不带 .txt）
+系统管理    AutoRunRobot
+活动管家    ActivityRobot
+```
+
+### 2. 配置 `Envir\Robot_def\<计划文件名>.txt`
+
+每行一条 `#AutoRun` 规则，格式为：
+
+```txt
+#AutoRun NPC 周期类型 时间参数 @执行标签
+```
+
+- 行首 `;` 为注释。
+- 第 2 列固定写 `NPC`。
+- 最后一列的 `@执行标签` 必须写在 `Envir\Robot_def\RobotManage.txt` 中。
+
+### 3. 编写 `Envir\Robot_def\RobotManage.txt`
+
+与普通脚本语法一致，使用 `[@执行标签]`、`#IF`、`#ACT` 等标准写法：
+
+```txt
+[@全服整点公告]
+#IF
+#ACT
+SENDMSG 0 现在是北京时间 <$HOUR>:<$MINUTE>，祝各位勇士游戏愉快！
+```
+
+## 有效周期类型大全
+
+本引擎实际生效的定时周期共有 **6 种**，分为「间隔类」和「定点类」两类：
+
+| 周期类型 | 类别 | 时间参数格式 | 精度与说明 | 配置示例 |
+| --- | --- | --- | --- | --- |
+| `SEC` | 间隔 | 正整数（秒） | 每隔 N 秒触发一次 | `#AutoRun NPC SEC 30 @每30秒检测` |
+| `MIN` | 间隔 | 正整数（分钟） | 每隔 N 分钟触发一次 | `#AutoRun NPC MIN 10 @每10分钟公告` |
+| `HOUR` | 间隔 | 正整数（小时） | 每隔 N 小时触发一次 | `#AutoRun NPC HOUR 2 @每2小时刷怪` |
+| `DAY` | 间隔 | 正整数（天） | 每隔 N 天（24 小时）触发一次 | `#AutoRun NPC DAY 1 @每日任务` |
+| `RUNONDAY` | 定点 | `时:分`（24 小时制，`0..23:0..59`） | 每天指定时刻触发；精度为分钟级，同一分钟内只触发一次 | `#AutoRun NPC RUNONDAY 20:00 @晚间活动开启` |
+| `RUNONWEEK` | 定点 | `星期:时:分`（星期 `1` 为周一，`7` 为周日） | 每周指定星期与时刻触发；精度为分钟级，同分钟只触发一次 | `#AutoRun NPC RUNONWEEK 6:20:30 @周末攻沙提示` |
+
+<Warning>
+**以下三种周期关键字当前不生效，请勿使用**：
+- `RUNONHOUR`
+- `RUNONMIN`
+- `RUNONSEC`
+
+这三种关键字虽不会在加载时报错，但运行期**不会触发任何执行**。请根据需求改用替代方案：
+- 需要「每隔固定间隔执行」：改用 `HOUR`、`MIN`、`SEC`；
+- 需要「每天固定几点几分执行」：改用 `RUNONDAY 时:分`（例如需要每小时整点触发时，可写多条 `RUNONDAY 00:00` ~ `RUNONDAY 23:00` 或按需用 `HOUR 1` 配合判断 `<$MINUTE>`）。
+</Warning>
+
+## 使用边界与避坑指南
+
+### 1. 机器人没有玩家上下文
+
+机器人是虚拟调度主体，**没有所在地图、坐标、背包、装备、行会和客户端界面**。在 `RobotManage.txt` 中请遵守以下边界：
+
+| 场景 | 是否支持 | 说明 |
+| --- | --- | --- |
+| 读写全局变量（`G` / `A` / `I` / `T`、`GLOBAL` 自定义变量） | 支持 | 机器人最核心用途，可用于控制全服活动开关与累计数据 |
+| 全服公告（`SENDMSG 0`） | 支持 | 广播活动开启/结束/刷怪提示 |
+| 指定地图刷怪与清怪（`MONGENEX`、`CLEARMAPMON`） | 支持 | 必须显式传入地图编号与坐标，不能依赖「当前地图」 |
+| 全服攻沙设置（`ADDATTACKSABUKALL` 等） | 支持 | 定时安排攻城战 |
+| 假人调度（如 `DUMMYLOGON`） | 支持 | 定时分批投放假人 |
+| 通过 `HCALL 角色名 @标签` 通知指定在线玩家 | 支持 | 把需要玩家上下文的操作转交给 `QManage.txt` 中对应玩家执行 |
+| `#SAY` 弹窗、`GIVE`、`TAKE`、`CHECKITEM`、`MAPMOVE` | **不支持 / 无意义** | 机器人没有客户端和背包，写了不会生效 |
+
+### 2. 计时起点与热重载注意事项
+
+- **两步热重载**：
+  - 修改 `Envir\Robot.txt` 或 `Envir\Robot_def\<计划文件名>.txt` 后：点击 M2 菜单 `控制 -> 重新加载 -> 重新加载 Robot`，或在游戏内执行 GM 命令 `@ReloadRobot`。
+  - 修改 `Envir\Robot_def\RobotManage.txt` 后：在游戏内执行 GM 命令 `@ReloadRobotManage`。
+  - 如果两边都改了，**两条重载命令都要执行**。
+- **间隔任务重新计时**：`SEC` / `MIN` / `HOUR` / `DAY` 以服务端启动或执行 `@ReloadRobot` 的时刻为起点重新累计间隔。
+- **避免在目标分钟内重载定点任务**：`RUNONDAY` 和 `RUNONWEEK` 在同一分钟内通过内存状态防止重复触发；如果在 `20:00` 当分钟内手动重载了机器人，状态会重置并导致该分钟再次触发一次。
+
+## 完整实用范例
+
+以下三个范例均可直接复制到对应文件中使用。
+
+### 范例 1：每日整点全服活动（自动开关 + 全服公告）
+
+`Envir\Robot.txt`：
+
+```txt
+活动管家 AutoRunRobot
+```
+
+`Envir\Robot_def\AutoRunRobot.txt`：
+
+```txt
+#AutoRun NPC RUNONDAY 19:55 @双倍活动预告
+#AutoRun NPC RUNONDAY 20:00 @双倍活动开启
+#AutoRun NPC RUNONDAY 20:30 @双倍活动结束
+```
+
+`Envir\Robot_def\RobotManage.txt`：
+
+```txt
+[@双倍活动预告]
+#IF
+#ACT
+SENDMSG 0 【活动预告】晚间夺宝活动将在 5 分钟后（20:00）准时开启，请各位勇士提前做好准备！
+
+[@双倍活动开启]
+#IF
+#ACT
+MOV I10 1
+SENDMSG 0 【活动开启】晚间夺宝活动现已开启，活动持续 30 分钟，请前往盟重活动使者处入场！
+
+[@双倍活动结束]
+#IF
+#ACT
+MOV I10 0
+SENDMSG 0 【活动结束】晚间夺宝活动已关闭入口，感谢大家的参与！
+```
+
+配套在活动入场 NPC 脚本里判断 `EQUAL I10 1` 即可控制活动入场开关。
+
+### 范例 2：每 2 小时定时清理残怪并刷新世界 BOSS
+
+`Envir\Robot_def\AutoRunRobot.txt`：
+
+```txt
+#AutoRun NPC HOUR 2 @刷新世界BOSS
+```
+
+`Envir\Robot_def\RobotManage.txt`：
+
+```txt
+[@刷新世界BOSS]
+#IF
+#ACT
+; 先清除地图 D717 中残留的旧 BOSS，避免越刷越多
+CLEARMAPMON D717 魔龙教主
+; 在地图 D717 坐标 (120, 120) 周围 5 格内刷新 1 只魔龙教主
+MONGENEX D717 120 120 魔龙教主 5 1
+SENDMSG 0 【世界BOSS】魔龙教主已降临魔龙血域（120, 120），击杀必爆极品装备！
+```
+
+### 范例 3：每周六定点开启周末狂欢与全服攻沙
+
+`Envir\Robot_def\AutoRunRobot.txt`：
+
+```txt
+; 星期 6 表示周六，每周六 20:00 触发
+#AutoRun NPC RUNONWEEK 6:20:00 @周末攻沙开启
+; 每周日 23:59 关闭周末标识
+#AutoRun NPC RUNONWEEK 7:23:59 @周末活动重置
+```
+
+`Envir\Robot_def\RobotManage.txt`：
+
+```txt
+[@周末攻沙开启]
+#IF
+#ACT
+MOV G200 1
+ADDATTACKSABUKALL
+SENDMSG 0 【周末盛典】周六全服攻沙战正式打响！全服行会均可参与争夺沙巴克！
+
+[@周末活动重置]
+#IF
+#ACT
+MOV G200 0
+SENDMSG 0 【周末盛典】本周狂欢活动已结束，期待下周再战！
+```

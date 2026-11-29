@@ -1,25 +1,34 @@
 ---
 title: "大背包"
-description: "如何设置大背包的素材还有格子数量"
+description: "大背包的服务端开启条件、客户端 mir.ini 格子数量配置与界面素材定制"
 sidebarTitle: "大背包"
 ---
 
 ![大背包演示](/images/bagbag.png)
 
-**格子最大数量设置在 mir.ini 文件中设置如下配置即开启最大的物品数量**
+## 生效前提（前后端配套）
+
+启用大背包需要服务端与客户端同时配合：
+
+1. **服务端**：在 M2Server 启用大背包功能（`!Setup.txt` 中 `BigBagEnabled=1`），扩展背包数据由 `DBServer` 自动持久化至 `DBServer\FDB\MirBag.DB`，无需额外建表。
+2. **客户端**：在客户端配置 `mir.ini` 中设置最大背包格子数，并在界面配置中为背包窗口分配对应行列的网格布局。
+
+## 设置客户端最大格子数
+
+打开客户端目录下的 `mir.ini`，在 `[Extensions]` 段下设置 `MaxBagItems`：
 
 ```ini
-...省略其他...
-
 [Extensions]
 MaxBagItems=126
-
-...省略其他...
 ```
 
-**自定义 UI 的素材部分**
+<Note>
+下方默认背包网格示例为 `12 列 × 10 行 = 120` 格，加上人物快捷物品栏的 6 格（合计 126 格），因此 `MaxBagItems` 设为 `126`。
+</Note>
 
-利用 Shift+Ctrl+B 打开自定义 UI 的界面配置器之后复制下述的配置进去即可:
+## 自定义大背包界面布局
+
+登录游戏后按 `Shift + Ctrl + B` 打开自定义界面编辑器，将下面的背包窗口配置合并到对应的分辨率配置文件中保存刷新即可：
 
 ```json
 {
@@ -75,4 +84,7 @@ MaxBagItems=126
 }
 ```
 
-注意：目前登陆器自带的必备补丁素材包含了大背包的，你如果想替换成你自己的不要修改 Data\\ui\\Prguse.wi 必备的补丁，而是你把 WProgUseX 换成 WProgUse 之后就读取 Data\\Prguse.wil 下的了，你需要改非登陆器自带的补丁.
+## 替换自定义素材注意事项
+
+- 登陆器自带的必备补丁（`Data\ui\Prguse.wil`）中已内置大背包底图与按钮素材，直接使用上述默认配置即可显示。
+- 如果你想换成自己的背包底图，**不要直接覆盖**必备补丁 `Data\ui\Prguse.wil`；请把配置里的 `"Lib": "WProgUseX"` 改为 `"Lib": "WProgUse"`（对应 `Data\Prguse.wil`）或 `WUISet1`~`WUISet3`，再调整对应图片索引。

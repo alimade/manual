@@ -14,24 +14,25 @@
         "hidden": true,
         "groups": [
           {
-            "group": "引擎介绍",
+            "group": "快速开始",
             "pages": [
-              "index"
+              "index",
+              "getting-started/architecture",
+              "getting-started/quickstart"
             ]
           },
           {
-            "group": "引擎功能",
+            "group": "游戏配置与玩法",
             "pages": [
               {
-                "group": "引擎脚本",
+                "group": "基础配置与命令",
                 "expanded": true,
                 "pages": [
-                  "m2/scripts/readme",
-                  "m2/scripts/conditions",
-                  "m2/scripts/actions",
-                  "m2/scripts/elements",
-                  "m2/scripts/suit-config",
-                  "m2/scripts/dummy"
+                  "m2/config/mapinfo",
+                  "m2/config/monsters-drops",
+                  "m2/config/items-db",
+                  "m2/config/m2-settings",
+                  "m2/config/gm-commands"
                 ]
               },
               {
@@ -45,20 +46,48 @@
                 ]
               },
               {
-                "group": "通用示例",
+                "group": "特色玩法与 AI",
                 "expanded": true,
                 "pages": [
-                  "m2/examples/autopickup",
-                  "m2/examples/speedcontrol"
-                ]
-              },
-              {
-                "group": "人形怪/分身",
-                "pages": [
-                  "intelligence",
-                  "file"
+                  "m2/gameplay/features",
+                  "m2/scripts/elements",
+                  "m2/scripts/suit-config",
+                  "m2/scripts/dummy",
+                  "m2/gameplay/smart-mob",
+                  "m2/gameplay/clone",
+                  "m2/examples/autopickup"
                 ]
               }
+            ]
+          },
+          {
+            "group": "引擎脚本开发",
+            "pages": [
+              "m2/scripts/readme",
+              "m2/scripts/variables",
+              "m2/scripts/triggers",
+              "m2/scripts/conditions",
+              "m2/scripts/actions",
+              "m2/scripts/robot"
+            ]
+          },
+          {
+            "group": "网关安全与封挂",
+            "pages": [
+              "m2/examples/speedcontrol",
+              "gates/rungate",
+              "gates/login-sel-gate"
+            ]
+          },
+          {
+            "group": "服务端运维与工具",
+            "pages": [
+              "ops/gamecenter",
+              "gamecenter/monitor",
+              "ops/dbserver",
+              "ops/loginsrv",
+              "ops/logserver",
+              "ops/tools"
             ]
           },
           {
@@ -71,12 +100,6 @@
               "dlq2024/npc",
               "dlq2024/skin"
             ]
-          },
-          {
-            "group": "游戏控制器",
-            "pages": [
-              "gamecenter/monitor"
-            ]
           }
         ]
       }
@@ -86,15 +109,9 @@
     "default": "light",
     "strict": true
   },
-  "navbar": {
-
-  },
+  "navbar": {},
   "contextual": {
-    "options": [
-
-   ]
+    "options": []
   },
-  "footer": {
-
-  }
+  "footer": {}
 }

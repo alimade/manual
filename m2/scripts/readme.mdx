@@ -1,8 +1,425 @@
 ---
-title: "简单说明"
-description: "引擎脚本的一些简单介绍"
+title: "脚本入门与语法规范"
+description: "引擎脚本文件体系、预处理指令、逻辑控制、命令前缀避坑与 NPC 对话框交互语法"
+mode: "wide"
 ---
 
-该引擎主要做了大量的 HeroM2 的兼容工作，很多时候只需要参考 HeroM2.chm 即可；所以如果在该文档中找不到的内容你可以直接参考旧版本 HeroM2.chm 文档。\
-\
-\> 下载 HeroM2.chm 进入 KOOK 频道获取.
+## 与 HeroM2 的兼容说明
+
+本引擎在脚本层面深度兼容 HeroM2 体系，绝大部分经典脚本与写法都可以直接沿用。若本手册暂未覆盖某些历史冷门命令，可先参考旧版 `HeroM2.chm` 文档（可进入 KOOK 频道获取），再结合本手册核对本引擎的扩展能力和行为差异。
+
+建议配合以下脚本手册一起查阅：
+
+- [脚本变量大全](/m2/scripts/variables)：内置变量、自定义变量、标志位与迁移避坑
+- [事件触发大全](/m2/scripts/triggers)：升级、击杀、攻守、拾取、技能、地图事件与实战范例
+- [机器人定时脚本](/m2/scripts/robot)：计划任务配置与有效周期说明
+- [条件指令](/m2/scripts/conditions) 与 [动作指令](/m2/scripts/actions)：常用指令速查
+
+## 脚本文件体系
+
+所有脚本文件均位于服务端 `Envir\` 目录下，按职责划分为以下核心文件与目录：
+
+| 路径（相对 `Envir\`） | 用途说明 |
+| --- | --- |
+| `MapQuest_def\QManage.txt` | 全局登录与管理脚本，承载开服初始化、玩家登录、断线恢复、个人定时器、会员指令与跨人调用（`HCALL`） |
+| `Market_Def\QFunction-0.txt` | 功能触发总脚本，承载升级、击杀、攻守、技能、拾取、穿脱、使用物品、自定义命令等绝大多数全局触发 |
+| `Market_Def\QMapEnent-0.txt` | 地图杀怪后缀触发脚本，配合 `MapInfo.txt` 的 `KILLFUNC` 参数使用（注意文件名为 `QMapEnent-0.txt`） |
+| `MapQuest.txt` 与 `MapQuest_def\` | 地图杀怪任务索引与任务脚本目录；`MapInfo.txt` 的 `CHECKQUEST` 切图触发脚本也放在 `MapQuest_def\` 下 |
+| `MapEvent.txt` | 地图事件触发配置（扔物、捡物、挖矿、走路、跑步），命中后跳转执行 `QFunction-0.txt` 中的标签 |
+| `MTask_def\MTask.txt` | 客户端成长任务界面专用脚本 |
+| `Market_Def\` | 普通商人及功能 NPC 脚本目录，由 `Merchant.txt` 配置地图、坐标与脚本名 |
+| `QuestDiary\` | 公共子脚本库，`#CALL` 宏引用的根目录 |
+| `Defines\` | 公共常量定义目录，`#INCLUDE` 引用的根目录 |
+| `Robot.txt` 与 `Robot_def\` | 机器人定时任务体系，含调度清单与 `RobotManage.txt` 执行脚本 |
+
+## 文件编码与热重载
+
+### 文件编码
+
+所有脚本与配置文件统一使用 **GBK（ANSI）编码**，换行符使用 Windows 格式（CRLF）。请勿保存为 UTF-8（尤其是 UTF-8 with BOM），否则容易导致中文显示乱码、首个标签无法识别或脚本解析失败。
+
+### 热重载方式
+
+修改脚本后无需重启服务端，可通过 M2 控制台菜单或游戏内 GM 命令立即重载：
+
+| 修改内容 | M2 控制台菜单（`控制 -> 重新加载`） | 游戏内 GM 命令 |
+| --- | --- | --- |
+| 商人 / 普通 NPC 脚本 | `重新加载 ALLNPC` | `@ReloadNpc` |
+| 登录脚本 `QManage.txt` | `重新加载 QManage` | `@ReloadManage`（不带参数） |
+| 功能脚本 `QFunction-0.txt` | `重新加载 QFunction` | `@ReloadManage 1`（带任意参数） |
+| 机器人调度配置 `Robot.txt` 及计划文件 | `重新加载 Robot` | `@ReloadRobot` |
+| 机器人执行脚本 `RobotManage.txt` | — | `@ReloadRobotManage` |
+| 成长任务脚本 `MTask.txt` | `重新加载 MTask` | — |
+
+<Tip>
+若修改了 `QuestDiary\` 或 `Defines\` 中的公共文件，需要重载**引用了它们的上层脚本**（例如对应 NPC、`QManage` 或 `QFunction`），改动才会生效。
+</Tip>
+
+## 基础语法与预处理
+
+### 注释规则
+
+行首以分号 `;` 或斜杠 `/` 开头的整行内容都会被忽略：
+
+```txt
+; 这是分号注释
+/ 这是斜杠注释
+```
+
+<Warning>
+注释仅在**行首**生效。不要在命令或参数末尾直接拼接 `; 备注`，否则备注文字会被当作命令参数解析。
+</Warning>
+
+### 公共脚本引用 `#CALL`
+
+`#CALL` 用于在脚本加载时把 `Envir\QuestDiary\` 中的子脚本段引入当前脚本，并在原位置自动展开为 `#ACT` + `GOTO` 跳转：
+
+```txt
+[@main]
+#IF
+#ACT
+#CALL [\活动系统\每日签到.txt] @每日签到入口
+```
+
+被引用文件（`Envir\QuestDiary\活动系统\每日签到.txt`）中，目标片段需写在 `{` 与 `}` 之间：
+
+```txt
+[@每日签到入口]
+{
+#IF
+CHECKLEVEL 35
+#ACT
+SENDMSG 7 签到成功！
+#ELSESAY
+等级不足 35 级，无法签到。
+}
+```
+
+- 单个脚本文件展开 `#CALL` 的次数上限为 `5000` 次，避免相互循环引用。
+
+### 远程脚本引用 `#URLCALL`
+
+支持从 HTTP 地址拉取公共脚本段，写法与 `#CALL` 相同：
+
+```txt
+#URLCALL [http://example.com/script/activity.txt] @远程活动
+```
+
+远程文件必须满足校验格式：**第一行和最后一行都必须是 `;JS`**，否则会被拒绝加载并在控制台提示读取失败。
+
+### 常量定义 `#DEFINE`、`#INCLUDE` 与 `#SETHOME`
+
+可在脚本中定义文本替换常量，或从 `Envir\Defines\` 引入公共常量文件：
+
+```txt
+#INCLUDE CommonDefines.txt
+#DEFINE MIN_LEVEL 50
+#SETHOME @主菜单
+
+[@进入副本]
+#IF
+CHECKLEVEL MIN_LEVEL
+#ACT
+MAPMOVE D001 50 50
+#ELSESAY
+进入副本需要 50 级。\ \<返回/@HOME>
+```
+
+<Warning>
+`#DEFINE` 生效边界：
+1. 常量替换**仅在 `#IF`、`#OR`、`#ACT`、`#ELSEACT` 块内生效**，`#SAY` 和 `#ELSESAY` 中的对话正文不会被替换（上例中 `#ELSESAY` 的 `50` 需直接写明，而 `@HOME` 仅在动作/条件中或专门配置返回标签时注意核对）。
+2. 每行最多执行 `10` 次常量替换，常量名不区分大小写。切勿把常量名起成短单词或与已有命令名重合（如 `SET`、`MAP`），否则会误替换正常脚本指令。
+3. `#SETHOME @标签` 用于指定 `@HOME` 的替换目标；未声明时默认对应 `@main`。
+</Warning>
+
+### 商人脚本头与商品补货
+
+普通商人 NPC（`Market_Def\` 下）的文件顶部支持四类专属声明，必须写在第一个 `[@标签]` 之前：
+
+```txt
+; 允许执行的功能权限声明（括号内以空格或逗号分隔）
+(@buy @sell @repair @s_repair @storage @getback @@InPutString @@InPutInteger)
+; 价格倍率（>= 55 生效，100 表示原价，120 表示 1.2 倍）
+%100
+; 允许买卖与修理的物品类型（StdMode），可写多行
++5
++6
++10
++11
+
+[@main]
+欢迎光临，请问需要什么服务？\ \
+<购买物品/@buy>  <出售物品/@sell>\
+<普通修理/@repair>  <特殊修理/@s_repair>\
+<关闭/@exit>
+
+[goods]
+; 格式：物品名 数量 补货周期(分钟)，单次库存上限 1000
+木剑 10 10
+"金创药(小量)" 100 5
+```
+
+- 物品名包含空格时，用英文双引号 `""` 包裹。
+- 价格倍率 `%数值` 必须大于等于 `55` 才会生效。
+
+常用括号权限声明一览：
+
+| 权限声明 | 对应功能 |
+| --- | --- |
+| `@buy` / `@sell` | 购买 / 出售物品 |
+| `@repair` / `@s_repair` | 普通修理 / 特殊修理 |
+| `@storage` / `@getback` | 仓库存物 / 仓库取物 |
+| `@makedrug` / `@prices` | 炼药 / 查看价格 |
+| `@upgradenow` / `@getbackupgnow` | 升级武器 / 取回升级武器 |
+| `@PlayDrink` | 酒馆斗酒 |
+| `@selloff` / `@buyoff` / `@getsellgold` | 寄售上架 / 浏览购买寄售 / 取回拍卖款项 |
+| `@@sendmsg` | 玩家输入自定义广播内容 |
+| `@@useitemname` | 自定义装备改名 |
+| `@@buhero` | 创建英雄输入名字 |
+| `@@DealGold` | 元宝面对面转账 |
+| `@@BatchBuy` | 批量购买输入框 |
+| `@@InPutString` / `@@InPutInteger` | 字符串 / 整数输入框 |
+| `@UserLevelOrder` / `@WarrorLevelOrder` / `@WizardLevelOrder` / `@TaoistLevelOrder` / `@MasterCountOrder` | 全服 / 战士 / 法师 / 道士等级排行与声望师徒排行 |
+
+## 逻辑控制
+
+### `#IF`、`#OR` 与 `NOT`
+
+- `#IF` 表示**逻辑与（AND）**：块内所有条件全部成立时执行 `#ACT` / `#SAY`，任意一条不成立则执行 `#ELSEACT` / `#ELSESAY`。
+- `#OR` 表示**段落级逻辑或（OR）**：块内只要有一条条件成立即通过，全部不成立时走 `#ELSEACT` / `#ELSESAY`。
+- 每个判断块只能使用一种运算符，不能把 `#IF` 和 `#OR` 混写在同一块里；当同一标签下再次出现 `#IF` 或 `#OR` 时，会自动开启新的独立判断块，并按从上到下的顺序逐块执行。
+- `NOT` 写在条件行首，对该条条件结果取反。
+
+```txt
+[@领取福利]
+#IF
+NOT CHECKLEVEL 40
+#ACT
+SENDMSG 7 需要 40 级以上才可领取。
+BREAK
+
+#OR
+CHECKJOB Warrior
+CHECKMEMBERTYPE = 1
+#ACT
+GIVE 强效太阳水 3
+SENDMSG 7 满足战士或会员条件，领取成功！
+#ELSESAY
+仅限战士职业或 VIP 会员领取。
+```
+
+### `BREAK` 与 `GOTO`
+
+- `BREAK`：立即结束当前标签的后续执行（不再继续跑下面的判断块）。在同一标签包含多个 `#IF`/`#OR` 分段时，通常在每个命中分支末尾加上 `BREAK`。
+- `GOTO @标签`：同步跳转到当前脚本的另一个标签继续执行。
+- **递归上限保护**：为防止死循环，单次触发链内的 `GOTO` 跳转深度默认上限为 `30` 次（可在 M2 配置中调整）；超过上限会立即中止执行并在控制台输出 `[脚本死循环]` 警告。
+
+### 延时跳转 `DELAYCALL` 与 `CLEARDELAYGOTO`
+
+用于在指定时间后自动执行当前脚本中的目标标签：
+
+```txt
+DELAYCALL 延时数值 @目标标签 [时间单位]
+CLEARDELAYGOTO
+```
+
+| 时间单位参数 | 含义 | 示例 |
+| --- | --- | --- |
+| 省略或 `0` | 毫秒 | `DELAYCALL 1500 @检测机器码`（1.5 秒后） |
+| `1` | 秒 | `DELAYCALL 5 @副本倒计时 1`（5 秒后） |
+| `2` | 分钟 | `DELAYCALL 10 @自动踢出 2`（10 分钟后） |
+| `3` | 小时 | `DELAYCALL 1 @活动结束 3`（1 小时后） |
+
+<Note>
+每个角色同一时刻仅保留一条 `DELAYCALL` 延时记录，新调用会直接覆盖尚未到期的旧延时；调用 `CLEARDELAYGOTO` 可取消当前待执行的延时跳转。
+</Note>
+
+### 跨人调用 `HCALL`
+
+让指定在线玩家立刻执行 `Envir\MapQuest_def\QManage.txt` 中的目标标签：
+
+```txt
+#ACT
+HCALL <$STR(S1)> @全服奖励发放
+```
+
+若目标角色不在线，则静默跳过，不会报错。
+
+## 命令前缀规则（重点避坑）
+
+脚本条件或动作前可以加 `主体.` 前缀，把命令的作用对象切换为英雄、命中目标或其他在线玩家。请务必严格遵守本引擎的前缀规则：
+
+| 前缀写法 | 适用范围 | 指向对象 | 关键限制与说明 |
+| --- | --- | --- | --- |
+| `$HERO.` | 条件 & 动作 | 当前玩家的在线英雄 | 必须带 `$` 符号，如 `$HERO.CHECKLEVEL 45`、`$HERO.CHANGELEVEL + 1`；英雄未召出时执行失败 |
+| `M.` | **仅动作** | 本次攻击/施法命中的目标（或当前锁定目标） | **当前仅 `HUMANHP`、`HUMANMP`、`SETTARGETKILLCREDIT` 三条命令生效** |
+| `S0.`~`S99.`（含 `S$名.`、`S100.`~`S999.`） | 条件 & 动作 | 变量值对应的在线玩家 | 例如 `S1.GAMEGOLD + 100` 会给 `S1` 所存角色名的在线玩家加 100 元宝 |
+| `<$变量>.` / `角色名.` | 条件 & 动作 | 变量展开结果或指定名字的在线玩家 | 例如 `<$STR(A1)>.SENDMSG 6 你获得了奖励` 或 `张三.MAPMOVE 3 330 330` |
+
+<Warning>
+三大高频迁移误区：
+1. **不支持 `H.` 前缀**：操作英雄必须写 `$HERO.`，不能简写成 `H.`。写 `H.CHANGELEVEL + 1` 会被引擎当作给名为 `H` 的在线玩家执行而报错失败。
+2. **`M.` 仅支持 3 条动作命令**：只有在 `#ACT`/`#ELSEACT` 中配合 `M.HUMANHP`、`M.HUMANMP`、`M.SETTARGETKILLCREDIT` 时才会作用于目标对象（怪物或玩家）；在 `#IF` 条件中写 `M.` 或给其他动作加 `M.` 不会生效。
+3. **`S.` 不是宝宝前缀**：本引擎没有独立的宝宝前缀。`S0.`~`S99.` 和 `S$名称.` 表示读取该字符串变量里的**在线玩家名字**并切换主体，切勿写成 `S.HUMANHP` 试图操作宝宝。
+</Warning>
+
+正确用法示例：
+
+```txt
+[@英雄加经验]
+#IF
+$HERO.CHECKLEVEL 40
+#ACT
+$HERO.CHANGEEXP + 50000
+SENDMSG 7 你的英雄获得了 50000 点经验！
+
+[@攻击吸血示例]
+#IF
+RANDOM 5
+#ACT
+M.HUMANHP - 200
+HUMANHP + 100
+SENDMSG 7 触发吸血，额外吸取目标 200 点生命！
+```
+
+## 对话框与交互语法
+
+### 换行与点击按钮
+
+- 使用反斜杠 `\` 换行；需要空行时写 `\ \`。
+- 可点击文字按钮格式为 `<按钮文字/@目标标签>`。
+
+```txt
+[@main]
+欢迎来到比奇皇宫！\ \
+<查看个人状态/@状态>    <传送到盟重/@去盟重>\ \
+<离开/@exit>
+```
+
+### 外部可点标记 `[@标签 TRUE]`
+
+为防止客户端绕过对话界面伪造点击，玩家默认只能点击**当前对话页面里展示出来的按钮标签**。如果某个标签需要允许被快捷键、界面按钮或非当前页直接点击触发，可在标签定义末尾加上 `TRUE`：
+
+```txt
+[@快捷回城 TRUE]
+#ACT
+MAPMOVE 3 330 330
+CLOSE
+```
+
+### 常用内置功能标签
+
+商人及功能 NPC 对话中，以下标签由引擎内置处理（带权限项的需先在脚本头部括号内声明）：
+
+| 标签 | 作用 |
+| --- | --- |
+| `@main` | 点击 NPC 时默认进入的主入口 |
+| `@exit` | 关闭当前 NPC 对话框 |
+| `@back` | 返回上一个页面（未记录时返回 `@main`） |
+| `@buy` / `@sell` | 打开购买 / 出售物品界面 |
+| `@repair` / `@s_repair` | 打开普通修理 / 特殊修理界面 |
+| `@storage` / `@getback` | 打开仓库存物 / 取物界面 |
+| `@makedrug` | 打开炼药界面 |
+| `@upgradenow` / `@getbackupgnow` | 武器升级 / 取回升级武器 |
+| `@selloff` / `@buyoff` / `@getsellgold` | 拍卖寄售上架 / 寄售购买列表 / 取回拍卖收益 |
+| `@PlayDrink` | 进入斗酒流程 |
+| `@@sendmsg` | 弹出输入框，玩家提交后全服发送自定义消息 |
+| `@@buhero` | 弹出输入框，玩家输入英雄名称并暂存 |
+| `@@DealGold` | 弹出输入框，向面对面玩家转账元宝 |
+
+### 文本与数字输入框 `@@InPutString` / `@@InPutInteger`
+
+允许玩家在对话中弹出输入框提交字符串或整数，编号范围 **`0` ~ `99`**：
+
+1. **脚本头部必须声明权限**：`(@@InPutString @@InPutInteger)`。
+2. **对话按钮必须双 `@` 写法**：`<输入内容/@@InPutString1>` 或 `<输入数量/@@InPutInteger1>`。
+3. **提交后的写入位置**：
+   - `@@InPutString<n>`：写入个人字符串变量 `S<n>`（同时写入 `<$NPCINPUT>` 与 `<$NPCINPUT(n)>`）。
+   - `@@InPutInteger<n>`：写入个人整数变量 `N<n>`（同时写入 `<$NPCINPUT>` 与 `<$NPCINPUT(n)>`）。
+   - 原始输入文本同时保存在系统保留变量 `E0` 中。
+4. **回调标签**：提交后引擎会依次尝试执行 `@InPutString<n>`、`@@InPutString<n>`、`@CallInPutString<n>`（整数版对应 `InPutInteger`）；编号为 `0` 或省略数字时，触发无数字后缀的 `@InPutString` / `@InPutInteger`。建议只写其中一个（推荐 `@InPutString<n>` / `@InPutInteger<n>`），不要同时写多个以免重复执行。
+
+```txt
+(@@InPutString @@InPutInteger)
+
+[@main]
+<输入礼包码/@@InPutString1>   <输入兑换数量/@@InPutInteger1>
+
+[@InPutString1]
+#ACT
+SENDMSG 7 你输入的礼包码是：<$STR(S1)>
+
+[@InPutInteger1]
+#IF
+LARGE N1 0
+#ACT
+SENDMSG 7 你输入的数量是：<$STR(N1)>
+#ELSESAY
+请输入大于 0 的正整数。
+```
+
+### 批量购买 `@@BatchBuy`
+
+用于让玩家直接输入购买数量并自动计算总价：
+
+1. 脚本头部必须声明 `(@@BatchBuy)`。
+2. 按钮格式：`<批量购买/@@BatchBuy[自定义后缀](商品名称,单价)>`。
+3. 玩家输入大于 `0` 的数量后，引擎自动将：
+   - 购买数量写入 `W0`
+   - 总价（数量 × 单价）写入 `W1`
+   - 商品名称写入 `E1`
+   随后触发 `@BatchBuy[自定义后缀]`；若数量无效（`<= 0`），触发 `@BatchBuyFail`。
+
+```txt
+(@@BatchBuy)
+
+[@main]
+强效太阳水单价 10 元宝：\
+<批量购买强效太阳水/@@BatchBuy1(强效太阳水,10)>
+
+[@BatchBuy1]
+#IF
+CHECKGAMEGOLD ? <$STR(W1)>
+#ACT
+GAMEGOLD - <$STR(W1)>
+GIVE <$STR(E1)> <$STR(W0)>
+SENDMSG 7 成功购买 <$STR(W0)> 个 <$STR(E1)>，消耗 <$STR(W1)> 元宝。
+#ELSESAY
+元宝不足，需要 <$STR(W1)> 元宝。
+
+[@BatchBuyFail]
+#SAY
+请输入大于 0 的购买数量。\ \<返回/@main>
+```
+
+### 插入 NPC 图片
+
+对话文本支持直接嵌入坐标图片与可点击图片按钮，例如：
+
+```txt
+<{IMG:54;x:40;y:60}/@buy>
+```
+
+完整的图片素材路径、坐标偏移与展示规则，请参阅 [使用 NPC 图片](/dlq2024/npc)。
+
+### 文字着色
+
+在 NPC 对话文本中，使用 `<文字内容/FCOLOR=颜色编号>` 为指定文字设置前景色，颜色编号取自客户端 256 色调色板（`0` ~ `255`）：
+
+```txt
+[@main]
+欢迎来到 <冰雪之城/FCOLOR=253>！\
+当前提示：<安全区禁止 PK/FCOLOR=249>   <双倍经验进行中/FCOLOR=250>\ \
+<进入地图/@enter>
+```
+
+常用颜色编号参考：
+
+| 颜色编号 | 视觉效果 |
+| --- | --- |
+| `249` | 亮红色（警示/强调） |
+| `250` | 亮绿色（成功/增益） |
+| `251` | 亮黄色（重点提示） |
+| `253` | 亮紫色（稀有/称号） |
+| `254` | 青蓝色（系统信息） |
+| `255` | 纯白色（默认文本） |
