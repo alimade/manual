@@ -157,6 +157,13 @@
       setOpen(!isOpen);
     });
 
+    if (typeof window.ResizeObserver === "function") {
+      var btnRo = new window.ResizeObserver(function () {
+        syncReservedWidth();
+      });
+      btnRo.observe(toggleBtn);
+    }
+
     panel.addEventListener("click", function (e) {
       e.stopPropagation();
     });

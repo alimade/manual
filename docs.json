@@ -7,11 +7,13 @@
     "light": "#07C983",
     "dark": "#15803D"
   },
+  "seo": {
+    "indexing": "all"
+  },
   "navigation": {
     "tabs": [
       {
         "tab": "使用指南",
-        "hidden": true,
         "groups": [
           {
             "group": "快速开始",
