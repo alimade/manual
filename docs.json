@@ -56,6 +56,7 @@
                   "m2/scripts/elements",
                   "m2/scripts/suit-config",
                   "m2/scripts/dummy",
+                  "m2/scripts/dummy-dianfeng",
                   "m2/gameplay/smart-mob",
                   "m2/gameplay/clone",
                   "m2/examples/autopickup"
