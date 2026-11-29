@@ -124,6 +124,30 @@
     if (onDone) onDone();
   }
 
+  function downloadCsvBlob(rawText, filename) {
+    var clean = rawText.charCodeAt(0) === 0xfeff ? rawText.slice(1) : rawText;
+    var blob = new Blob(["\uFEFF" + clean], { type: "text/csv;charset=utf-8;" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename || "data.csv";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, 200);
+  }
+
+  function lookupEmbeddedCsv(src) {
+    if (!window.__AM2_CSV_DATA) return null;
+    if (window.__AM2_CSV_DATA[src]) return window.__AM2_CSV_DATA[src];
+    var base = src.split("/").pop();
+    if (base && window.__AM2_CSV_DATA[base]) return window.__AM2_CSV_DATA[base];
+    return null;
+  }
+
   function renderSpreadsheet(host, rawText, srcUrl) {
     var rows = parseCSV(rawText);
     if (rows.length === 0) {
@@ -199,20 +223,22 @@
       });
     });
 
-    var dlLink = document.createElement("a");
-    dlLink.className = "am2-sheet-btn am2-sheet-btn-primary";
-    dlLink.href = srcUrl;
-    dlLink.setAttribute("download", downloadName);
-    dlLink.innerHTML =
+    var dlBtn = document.createElement("button");
+    dlBtn.type = "button";
+    dlBtn.className = "am2-sheet-btn am2-sheet-btn-primary";
+    dlBtn.innerHTML =
       '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M8 2.5v7.5"></path>' +
       '<polyline points="4.75 7.25 8 10.5 11.25 7.25"></polyline>' +
       '<path d="M2.5 12.75h11"></path>' +
       "</svg><span>下载 CSV</span>";
+    dlBtn.addEventListener("click", function () {
+      downloadCsvBlob(rawText, downloadName);
+    });
 
     rightGroup.appendChild(searchInput);
     rightGroup.appendChild(copyBtn);
-    rightGroup.appendChild(dlLink);
+    rightGroup.appendChild(dlBtn);
 
     toolbar.appendChild(leftGroup);
     toolbar.appendChild(rightGroup);
@@ -309,17 +335,22 @@
     // 底部参考与下载说明条
     var footer = document.createElement("div");
     footer.className = "am2-sheet-footer";
-    footer.innerHTML =
-      '<span>数据源：<a href="' +
-      srcUrl +
-      '" download="' +
-      downloadName +
-      '">' +
-      downloadName +
-      "</a>（UTF-8 带 BOM，Excel 双击打开无乱码）</span>" +
-      '<span class="am2-sheet-footer-tip">横向滚动可查看全部 ' +
-      headers.length +
-      " 列</span>";
+    var footerLeft = document.createElement("span");
+    footerLeft.appendChild(document.createTextNode("数据源："));
+    var footerDl = document.createElement("a");
+    footerDl.href = "#";
+    footerDl.textContent = downloadName;
+    footerDl.addEventListener("click", function (e) {
+      e.preventDefault();
+      downloadCsvBlob(rawText, downloadName);
+    });
+    footerLeft.appendChild(footerDl);
+    footerLeft.appendChild(document.createTextNode("（UTF-8 带 BOM，Excel 双击打开无乱码）"));
+    var footerRight = document.createElement("span");
+    footerRight.className = "am2-sheet-footer-tip";
+    footerRight.textContent = "横向滚动可查看全部 " + headers.length + " 列";
+    footer.appendChild(footerLeft);
+    footer.appendChild(footerRight);
 
     host.appendChild(toolbar);
     host.appendChild(formulaBar);
@@ -458,13 +489,36 @@
     var src = host.getAttribute("data-csv");
     if (!src) return;
     if (host.getAttribute("data-csv-loaded") === src) return;
-    host.setAttribute("data-csv-loaded", src);
-    host.innerHTML = '<div class="am2-sheet-state">正在加载表格数据...</div>';
+
+    var embedded = lookupEmbeddedCsv(src);
+    if (embedded) {
+      host.setAttribute("data-csv-loaded", src);
+      csvCache[src] = embedded;
+      renderSpreadsheet(host, embedded, src);
+      return;
+    }
 
     if (csvCache[src]) {
+      host.setAttribute("data-csv-loaded", src);
       renderSpreadsheet(host, csvCache[src], src);
       return;
     }
+
+    // 若内置数据脚本尚未执行完，稍等一个短周期再尝试远程 fetch
+    var tries = parseInt(host.getAttribute("data-csv-tries") || "0", 10);
+    if (tries < 5 && !/^https?:\/\//i.test(src)) {
+      host.setAttribute("data-csv-tries", String(tries + 1));
+      if (tries === 0) {
+        host.innerHTML = '<div class="am2-sheet-state">正在加载表格数据...</div>';
+      }
+      setTimeout(function () {
+        if (document.body.contains(host)) hydrateOne(host);
+      }, 150);
+      return;
+    }
+
+    host.setAttribute("data-csv-loaded", src);
+    host.innerHTML = '<div class="am2-sheet-state">正在加载表格数据...</div>';
 
     fetch(src)
       .then(function (res) {
@@ -482,9 +536,7 @@
         host.innerHTML =
           '<div class="am2-sheet-state is-error">数据加载失败（' +
           (err && err.message ? err.message : "网络错误") +
-          '），可直接 <a href="' +
-          src +
-          '" download>下载 CSV 文件</a>。</div>';
+          "）。</div>";
       });
   }
 
@@ -502,6 +554,7 @@
 
   function init() {
     scanAll();
+    window.addEventListener("am2-csv-ready", scanAll);
     window.addEventListener("popstate", scheduleScan);
     var observer = new MutationObserver(function (mutations) {
       for (var i = 0; i < mutations.length; i++) {
