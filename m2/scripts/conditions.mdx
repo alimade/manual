@@ -264,7 +264,8 @@ mode: "wide"
 
 | 指令与语法 | 说明与注意事项 |
 | --- | --- |
-| `CHECKSLAVECOUNT 比较符 数量` | 检测当前角色所带宝宝总数（`=`、`>`、`<`、默认 `>=`）。 |
+| `CHECKSLAVECOUNT 比较符 数量` | 检测当前角色所带**普通宝宝**数量（含召唤神兽/月灵/骷髅/圣兽、诱惑之光与 `RECALLMOB` 召唤的宝宝，**不含 `GIVEBABY` 给予的命令宝宝**）；支持 `=`、`==`、`>`、`<`、`>=`、`<=`、`<>`、`!=`（比较符与数量之间须留空格）。 |
+| `CHECKCOMMANDBABYCOUNT 比较符 数量` | 检测当前角色由 `GIVEBABY` 给予的**命令宝宝**数量（不含任何普通宝宝；与 `CHECKSLAVECOUNT` 严格互斥，两者相加等于总宝宝数）；支持 `=`、`==`、`>`、`<`、`>=`、`<=`、`<>`、`!=`（比较符与数量之间须留空格）。 |
 | `CHECKSLAVELEVEL 比较符 等级` | 取角色所带宝宝中的**最高等级**与指定值比较（无宝宝时返回假）。 |
 | `CHECKSLAVENAME 宝宝名` | 检测角色所带宝宝中是否存在指定名称的宝宝（不区分大小写）。 |
 | `CHECKSLAVEINRANGE 宝宝名 距离` | 检测指定名称的存活宝宝与主人的格子距离（横向格差与纵向格差之和）是否 `<= 距离`。 |
@@ -355,3 +356,29 @@ M.SETTARGETKILLCREDIT 1
 M.HUMANHP - 500
 SENDMSG 6 触发强力斩杀，额外造成 500 点伤害！
 ```
+
+### 5. 命令宝宝与普通宝宝分开判定（`CHECKCOMMANDBABYCOUNT` / `CHECKSLAVECOUNT`）
+
+`CHECKCOMMANDBABYCOUNT` 只统计通过 `GIVEBABY` 发放的命令宝宝，`CHECKSLAVECOUNT` 只统计召唤神兽、诱惑之光、`RECALLMOB` 等普通宝宝，两套计数互不干扰：
+
+```txt
+[@领取活动宝宝]
+#IF
+CHECKCOMMANDBABYCOUNT >= 3
+#ACT
+SENDMSG 5 你当前已拥有 3 只以上命令宝宝，无法继续领取！
+BREAK
+
+#IF
+CHECKSLAVECOUNT < 1
+#ACT
+SENDMSG 6 提示：你还没有普通召唤/诱惑宝宝，也可以随时召唤神兽或诱惑怪物，互不占名额。
+
+#IF
+#ACT
+GIVEBABY 白野猪 5 1
+SENDMSG 6 已为你发放 1 只 5 级白野猪（命令宝宝）！
+```
+
+- 比较符与数量之间**必须保留空格**，例如写 `CHECKCOMMANDBABYCOUNT >= 3`，不要连写成 `>=3`。
+- 若需要反判断，可在行首加 `NOT`，例如 `NOT CHECKCOMMANDBABYCOUNT > 0`（表示当前没有命令宝宝）。

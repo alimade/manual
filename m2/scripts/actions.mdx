@@ -64,7 +64,7 @@ mode: "wide"
 | `CALCVAR 作用域 变量名 操作符 值` | 计算或修改自定义变量；整型支持 `+`、`-`、`*`、`/`、`=`，字符型**仅支持 `=`**。 |
 | `SETHUMVAR 目标角色名 目标变量 值` | 修改指定在线玩家的变量值。 |
 | `GETHUMVAR 目标角色名 目标变量或表达式 自身接收变量` | 读取指定在线玩家的变量值（或变量表达式结果）并写入自己的接收变量。 |
-| `GETPLAYINFO 字段名 输出变量` | 读取角色运行态信息到变量，常用字段如 `GROUPOWNER`、`GROUPCOUNT`、`WEIGHT`、`MAXWEIGHT`、`WEARWEIGHT`、`MAXWEARWEIGHT`、`HANDWEIGHT`、`MAXHANDWEIGHT` 等。 |
+| `GETPLAYINFO 字段名 输出变量` | 读取角色运行态信息到变量，常用字段如 `GROUPOWNER`、`GROUPCOUNT`、`SLAVECOUNT`（普通宝宝数）、`COMMANDBABYCOUNT`（命令宝宝数）、`WEIGHT`、`MAXWEIGHT`、`WEARWEIGHT`、`MAXWEARWEIGHT`、`HANDWEIGHT`、`MAXHANDWEIGHT` 等。 |
 | `SORTVARTOLIST 键名 源INI文件 输出文件 排序方式 保存模式 [绝对源] [绝对目标]` | 读取 INI 文件各节中的指定键进行排序并导出榜单。`排序方式`：`0` 降序、`1` 升序；`保存模式`：`0` 仅输出节名、`1` 输出 `节名:值`。 |
 | `SETRANDOMNO` | 为当前角色生成一个 5 位随机数字验证码（`10000..99998`），配合 `<$RANDOMNO>` 与 `CHECKRANDOMNO` 使用。 |
 | `GETRANDOMNAME 文件路径 输出变量` | 从指定文本文件中**随机读取一行**写入输出变量（路径相对当前脚本目录，不是取对面角色名）。 |
@@ -349,7 +349,8 @@ mode: "wide"
 
 | 指令与语法 | 说明与注意事项 |
 | --- | --- |
-| `RECALLMOB 怪物名 [宝宝等级] [叛变分钟] [自动变色(0\|1)] [固定颜色(1..7)]` | 召唤 1 只指定怪物作为宝宝（默认叛变时间 15 天；`自动变色` 为 `0` 时 `固定颜色` 生效）。 |
+| `RECALLMOB 怪物名 [宝宝等级] [叛变分钟] [自动变色(0\|1)] [固定颜色(1..7)]` | 召唤 1 只指定怪物作为**普通宝宝**（默认叛变时间 15 天；`自动变色` 为 `0` 时 `固定颜色` 生效；会占用召唤/诱惑名额并计入 `CHECKSLAVECOUNT`）。 |
+| `GIVEBABY 怪物名 [等级] [数量] [叛变分钟]` | 给予指定数量的**命令宝宝**（仅支持怪物名称，不设总数量上限，可重复调用累加）。`等级` 为宝宝升级等级（`0..7`，省略默认 `0` 即怪物原始属性，超出自动截断至可用上限）；`数量` 省略默认 `1`；`叛变分钟` 省略或填 `0` 默认 `15` 天。命令宝宝战斗、跟随、死亡与下线规则与普通宝宝一致，但**不占用召唤神兽/月灵/骷髅/圣兽与诱惑之光名额，也不计入 `CHECKSLAVECOUNT`**，需配合 `CHECKCOMMANDBABYCOUNT` 单独统计。 |
 | `RECALLMOBEX 怪物名 名字颜色 X Y` | 在指定坐标 `(X, Y)` 召唤 1 只指定名字颜色的宝宝。 |
 | `KILLSLAVE [宝宝名]` | 杀死自己的全部宝宝；传入 `宝宝名` 时仅杀死同名宝宝。 |
 | `KILLCALLMOB [宝宝名] [数量]` | 杀死自己的存活宝宝：省略参数杀死全部；传入 `宝宝名` 与 `数量` 时按上限精确杀死指定只数的同名宝宝。 |
@@ -501,3 +502,24 @@ CHANGEMODEEX 5 1800 50
 CHANGEMODEEX 8 1800 3
 SENDMSG 6 获得 10 秒无敌，并获得 30 分钟攻击 +50、攻速 +3 加成！
 ```
+
+### 8. `GIVEBABY` 发放命令宝宝与数量查询
+
+`GIVEBABY` 支持在 NPC、`QFunction`、`QManage` 中直接发放独立计数的命令宝宝，可多次累加且不影响道士召唤神兽/月灵/骷髅/圣兽与法师诱惑之光名额：
+
+```txt
+[@领取专属随从]
+#IF
+CHECKCOMMANDBABYCOUNT < 2
+#ACT
+GIVEBABY 白野猪 7 2 180
+GETPLAYINFO SLAVECOUNT N$普通数
+GETPLAYINFO COMMANDBABYCOUNT N$命令数
+SENDMSG 6 已为你召唤 2 只 7 级白野猪（持续 180 分钟）！当前普通宝宝 <$STR(N$普通数)> 只，命令宝宝 <$STR(N$命令数)> 只。
+#ELSEACT
+SENDMSG 5 你已拥有至少 2 只命令宝宝，请先消耗后再领取。
+```
+
+- 参数顺序为 `GIVEBABY 怪物名 [等级] [数量] [叛变分钟]`，只需传怪物名即可使用默认值（等级 `0`、数量 `1`、叛变 `15` 天），不支持传怪物数字编号。
+- 通用宝宝指令（如 `KILLSLAVE`、`KILLCALLMOB`、`CHANGESLAVEABILITY`、`RECALCSLAVEABILITY`、`CHECKSLAVENAME`、`CHECKSLAVELEVEL`）对命令宝宝同样生效。
+- 若命令宝宝叛变或被其他玩家用诱惑之光抓走，会自动清除命令宝宝身份，归入新主人的普通宝宝。
