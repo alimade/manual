@@ -32,6 +32,7 @@
 | 假人系统 | `m2/scripts/dummy` | 假人 5 分钟上手、名单表、`!Setup.txt` 参数、人设 INI、13 条脚本命令与范例 |
 | Smart 智能人形怪配置 | `m2/gameplay/smart-mob` | `Race=150` 人形怪、`MonUseItems` 配置、`@SmartMob`、三职业攻走速与战士三档智能调参 |
 | 分身术与分身倍率配置 | `m2/gameplay/clone` | 技能 46 分身术、`!Setup.txt` 三职业倍率与 `NOCALLHERO` 禁分身地图 |
+| 召唤月灵与月灵配置 | `m2/gameplay/moon-spirit` | 技能 72 召唤月灵、`HeroDB` 三表参考数据、M2 行为设置（含不躲避拉扯）与客户端 `Mon18/Magic5` 素材配套 |
 | 自动拾取 | `m2/examples/autopickup` | `OPENFULLPICKUP`、`CLOSEFULLPICKUP 0`、`AllowAutoPickupItem.txt` 白名单 |
 
 ## 引擎脚本开发

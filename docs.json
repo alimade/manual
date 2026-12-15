@@ -60,6 +60,7 @@
                   "m2/scripts/dummy-dianfeng",
                   "m2/gameplay/smart-mob",
                   "m2/gameplay/clone",
+                  "m2/gameplay/moon-spirit",
                   "m2/examples/autopickup"
                 ]
               }
