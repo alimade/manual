@@ -56,6 +56,7 @@
                   "m2/gameplay/features",
                   "m2/scripts/elements",
                   "m2/scripts/suit-config",
+                  "m2/gameplay/item-shine",
                   "m2/scripts/dummy",
                   "m2/scripts/dummy-dianfeng",
                   "m2/gameplay/smart-mob",
