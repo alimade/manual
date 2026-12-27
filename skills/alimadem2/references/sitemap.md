@@ -1,9 +1,9 @@
 # AlimadeM2 官方用户手册专题地图
 
-在线根地址：`https://www.alimadem2.top`
-- 全站 AI 结构化索引：`https://www.alimadem2.top/llms.txt`
-- 全站合并纯文本：`https://www.alimadem2.top/llms-full.txt`
-- 单页纯 Markdown 规则：将下表路径拼接为 `https://www.alimadem2.top/<路径>.md` 直接拉取阅读。
+在线根地址：`https://www.alimade01.top`
+- 全站 AI 结构化索引：`https://www.alimade01.top/llms.txt`
+- 全站合并纯文本：`https://www.alimade01.top/llms-full.txt`
+- 单页纯 Markdown 规则：将下表路径拼接为 `https://www.alimade01.top/<路径>.md` 直接拉取阅读。
 
 ## 快速开始
 

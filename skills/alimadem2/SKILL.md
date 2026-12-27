@@ -11,18 +11,18 @@ description: AlimadeM2（传奇服务端引擎）版本制作、脚本开发、�
 
 AlimadeM2 虽高度兼容 HeroM2，但在脚本前缀、变量持久化、爆率模式、地图参数和新增系统上有明确差异。**编写任何不确定的命令、参数或配置键前，先查官方文档**：
 
-1. **先查目录定位专题**：优先查阅随附的 [`references/sitemap.md`](references/sitemap.md)（若在线环境有更新，也可拉取 `https://www.alimadem2.top/llms.txt`），锁定对应的专题页面路径。
+1. **先查目录定位专题**：优先查阅随附的 [`references/sitemap.md`](references/sitemap.md)（若在线环境有更新，也可拉取 `https://www.alimade01.top/llms.txt`），锁定对应的专题页面路径。
 2. **直接拉取单页纯 Markdown 原文**（最省上下文、格式最干净）：
-   - 规则：`https://www.alimadem2.top/<页面路径>.md`
+   - 规则：`https://www.alimade01.top/<页面路径>.md`
    - 示例：
-     - 脚本条件指令：`https://www.alimadem2.top/m2/scripts/conditions.md`
-     - 脚本动作指令：`https://www.alimadem2.top/m2/scripts/actions.md`
-     - 脚本变量大全：`https://www.alimadem2.top/m2/scripts/variables.md`
-     - 事件触发大全：`https://www.alimadem2.top/m2/scripts/triggers.md`
-     - 地图参数速查：`https://www.alimadem2.top/m2/config/mapinfo.md`
-     - 刷怪与爆率：`https://www.alimadem2.top/m2/config/monsters-drops.md`
-     - 物品库与装备规则：`https://www.alimadem2.top/m2/config/items-db.md`
-3. **跨专题全局检索**：必要时可读取全站合并文本 `https://www.alimadem2.top/llms-full.txt`。
+     - 脚本条件指令：`https://www.alimade01.top/m2/scripts/conditions.md`
+     - 脚本动作指令：`https://www.alimade01.top/m2/scripts/actions.md`
+     - 脚本变量大全：`https://www.alimade01.top/m2/scripts/variables.md`
+     - 事件触发大全：`https://www.alimade01.top/m2/scripts/triggers.md`
+     - 地图参数速查：`https://www.alimade01.top/m2/config/mapinfo.md`
+     - 刷怪与爆率：`https://www.alimade01.top/m2/config/monsters-drops.md`
+     - 物品库与装备规则：`https://www.alimade01.top/m2/config/items-db.md`
+3. **跨专题全局检索**：必要时可读取全站合并文本 `https://www.alimade01.top/llms-full.txt`。
 
 ## 2. `D:\MirServer` 常见文件落点速查
 
