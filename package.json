@@ -1,0 +1,41 @@
+{
+  "name": "alimadem2-docs",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-docs.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "check": "node scripts/check-docs.mjs && pnpm run types:check",
+    "dev": "node scripts/sync-docs.mjs && next dev",
+    "build": "node scripts/sync-docs.mjs && next build",
+    "start": "next start",
+    "types:check": "node scripts/sync-docs.mjs && next typegen && tsc --noEmit",
+    "deploy:check": "node scripts/deploy.mjs --dry-run",
+    "deploy:preview": "node scripts/deploy.mjs --preview",
+    "deploy:prod": "node scripts/deploy.mjs --prod"
+  },
+  "dependencies": {
+    "@orama/tokenizers": "^3.1.18",
+    "cn": "^0.5.2",
+    "fumadocs-core": "17.0.9",
+    "fumadocs-mdx": "16.1.7",
+    "fumadocs-ui": "17.0.9",
+    "lucide-react": "^1.98.0",
+    "next": "16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2"
+  }
+}
