@@ -40,7 +40,7 @@
 | 页面 | 路径（加 `.md` 即可读取） | 适用场景 |
 | --- | --- | --- |
 | 脚本入门与语法规范 | `m2/scripts/readme` | 文件体系、GBK 编码、`#IF`/`#OR`/`NOT`、`#CALL`/`#DEFINE`、商人头、`$HERO.`/`M.`/`S0.` 前缀规则、对话框/输入框/批购 |
-| 脚本变量大全 | `m2/scripts/variables` | 全量内置 `<$...>` 变量、11 类自定义变量与 800 标志位、大小写/T 变量/无 U 变量避坑 |
+| 脚本变量大全 | `m2/scripts/variables` | 全量内置 `<$...>` 变量、12 类自定义变量（含持久化 `U0..U255`）与 800 标志位、大小写/T 变量避坑 |
 | 事件触发大全 | `m2/scripts/triggers` | `QManage`/`QFunction-0`/`QMapEnent`/`MapQuest`/`MapEvent`/`CHECKQUEST`/`MTask` 全部触发标签与范例 |
 | 条件指令 | `m2/scripts/conditions` | `#IF`/`#OR` 全部有效条件指令分类语法与实战示例 |
 | 动作指令 | `m2/scripts/actions` | `#ACT`/`#ELSEACT` 全部有效动作指令分类语法与实战示例 |

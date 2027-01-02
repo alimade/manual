@@ -80,7 +80,7 @@ AlimadeM2 虽高度兼容 HeroM2，但在脚本前缀、变量持久化、爆率
   - `#IF` 为段内逻辑与，`#OR` 为段落级逻辑或，条件行首支持 `NOT ` 取反。
 - **变量口径**：
   - 内置 `<$xxx>` 变量**区分大小写**（例如 `<$GetExp>`、`<$HeroGetExp>`）；注意 `<$CURRRTARGETNAME>` 和 `<$CURRRUSEMAGICID>` 都是**三个 R**。
-  - **`T0..T999` 是全局临时字符串**（重启清零），不是个人保存变量；**没有 `U` 变量**。个人持久化数据请使用 `[1]..[800]` 标志位或 `VAR HUMAN` + `SAVEVAR` / `LOADVAR`。
+  - **`T0..T999` 是全局临时字符串**（重启清零），不是个人保存变量；**`U0..U255` 是个人持久化 64 位整数变量**（随角色存盘于 `DBServer\FDB\HumVar.DB`，下线/重启保留，需配套新版 `DBServer`）。个人开关状态或持久化字符串请使用 `[1]..[800]` 标志位或 `VAR HUMAN` + `SAVEVAR` / `LOADVAR`。
   - `<$MACHINEID>` 为硬件机器码，玩家刚进 `@Login` 时可能暂为 `UNKNOWN`。
 - **地图参数顺序**：
   - `MapInfo.txt` 的 `DECHP` / `INCHP` / `DECGAMEGOLD` / `INCGAMEGOLD` / `DECGAMEPOINT` / `INCGAMEPOINT` 括号格式为 **`(间隔秒数/增减点数)`**（前秒后点，切勿写反）。
